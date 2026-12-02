@@ -78,3 +78,82 @@ Les PR ouvertes par Dependabot sont soumises aux règles de `main` : approbation
 ## Capture d'un push direct refusé sur main
 
 ![Test refusé sur main](github6.png)
+
+## 6. CI 
+
+# À quoi sert une CI
+ 
+**CI = Intégration Continue** (*Continuous Integration*). C'est un processus automatique qui, à chaque modification du code, compile le projet et lance les tests, sans que personne ait à le faire à la main.
+ 
+## Où elle est configurée
+ 
+Dans ce projet, la CI est définie par un fichier YAML :
+ 
+```
+.github/workflows/blank.yml
+```
+
+Ce fichier est versionné avec le code dans le dépôt Git. GitHub le lit automatiquement et exécute les jobs sur ses serveurs (les *runners*, ici `ubuntu-latest`). Les résultats apparaissent :
+ 
+- dans l'onglet **Actions** du dépôt ;
+- directement dans la page de la **pull request**, avec une coche verte ✅ ou une croix rouge ❌.
+### Exemple de configuration (uniquement sur les pull requests)
+ 
+```yaml
+name: CI
+ 
+on:
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+ 
+jobs:
+  build:
+    runs-on: ubuntu-latest
+ 
+    steps:
+      - uses: actions/checkout@v4
+ 
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+ 
+      - name: Build and verify with Maven
+        run: mvn -B verify
+```
+ 
+## Ce contre quoi elle protège
+ 
+- **Le code qui ne compile pas** : une erreur de syntaxe ou une dépendance manquante est détectée avant le merge.
+- **Les régressions** : si une modification casse une fonctionnalité existante, les tests échouent et le signalent.
+- **Le « ça marche sur ma machine »** : le build tourne dans un environnement propre et identique à chaque fois (même JDK, même OS), pas sur le poste d'un développeur avec sa configuration particulière.
+- **Les oublis humains** : on peut oublier de lancer les tests avant de pousser. La CI le fait systématiquement.
+- **Une branche `main` cassée** : c'est le bénéfice principal. Une `main` qui reste toujours saine, c'est une base fiable pour toute l'équipe et pour les déploiements.
+- **Les problèmes d'intégration** : plusieurs personnes modifient le code en parallèle, la CI vérifie que les changements fonctionnent bien ensemble.
+## Ce qu'elle ne protège pas
+ 
+- Si les **tests sont insuffisants**, la CI passera au vert même avec des bugs : elle ne vérifie que ce que les tests vérifient.
+- Elle **ne bloque rien par défaut** : une PR avec une CI rouge peut quand même être mergée.
+## Pour qu'elle protège vraiment
+ 
+Il faut activer une **règle de protection de branche** :
+ 
+1. **Settings** → **Branches** → **Add branch protection rule** (ou *Rulesets*)
+2. Branche : `main`
+3. Cocher **Require status checks to pass before merging**
+4. Sélectionner le job `build`
+À partir de là, impossible de merger une PR dont la CI est en échec.
+ 
+## Dans ce projet concrètement
+ 
+La commande `mvn -B verify` fait :
+ 
+1. compilation du code ;
+2. exécution des tests unitaires ;
+3. packaging et tests d'intégration éventuels.
+Si l'une de ces étapes échoue, le job est marqué en échec et la PR est signalée comme non valide.
+ 
+
