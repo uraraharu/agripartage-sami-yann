@@ -77,7 +77,7 @@ Les PR ouvertes par Dependabot sont soumises aux règles de `main` : approbation
 
 ## Capture d'un push direct refusé sur main
 
-![Test refusé sur main](github6.png)
+![Test refusé sur main](ss-20261202-173129.png)
 
 ## 6. CI 
 
