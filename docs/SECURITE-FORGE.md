@@ -74,11 +74,6 @@ Les PR ouvertes par Dependabot sont soumises aux règles de `main` : approbation
 - **Secret Protection activé :** GitHub analyse le dépôt en continu pour y détecter des secrets (clés d'API, jetons, mots de passe).
 - **Push protection : On.** Un push qui contient un secret reconnu est **bloqué** avant même d'arriver sur le dépôt.
 
-
-## Capture d'un push direct refusé sur main
-
-![Test refusé sur main](ss-20261202-173129.png)
-
 ## 6. CI 
 
 # À quoi sert une CI
@@ -164,4 +159,6 @@ La commande `mvn -B verify` fait :
 3. packaging et tests d'intégration éventuels.
 Si l'une de ces étapes échoue, le job est marqué en échec et la PR est signalée comme non valide.
  
+## Capture d'un push direct refusé sur main
 
+![Test refusé sur main](ss-20261202-173129.png)
