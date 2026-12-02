@@ -137,15 +137,6 @@ jobs:
  
 - Si les **tests sont insuffisants**, la CI passera au vert même avec des bugs : elle ne vérifie que ce que les tests vérifient.
 - Elle **ne bloque rien par défaut** : une PR avec une CI rouge peut quand même être mergée.
-## Pour qu'elle protège vraiment
- 
-Il faut activer une **règle de protection de branche** :
- 
-1. **Settings** → **Branches** → **Add branch protection rule** (ou *Rulesets*)
-2. Branche : `main`
-3. Cocher **Require status checks to pass before merging**
-4. Sélectionner le job `build`
-À partir de là, impossible de merger une PR dont la CI est en échec.
  
 ## Dans ce projet concrètement
  
