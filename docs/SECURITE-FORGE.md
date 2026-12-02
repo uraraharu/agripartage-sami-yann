@@ -74,3 +74,7 @@ Les PR ouvertes par Dependabot sont soumises aux règles de `main` : approbation
 - **Secret Protection activé :** GitHub analyse le dépôt en continu pour y détecter des secrets (clés d'API, jetons, mots de passe).
 - **Push protection : On.** Un push qui contient un secret reconnu est **bloqué** avant même d'arriver sur le dépôt.
 
+
+## Capture d'un push direct refusé sur main
+
+![Test refusé sur main](github6.png)
