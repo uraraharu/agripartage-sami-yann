@@ -1,3 +1,7 @@
+a faire : Présentation du projet
+
+
+
 ## Justification du choix de la stratégie @Inheritance
 
 
