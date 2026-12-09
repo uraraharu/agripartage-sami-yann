@@ -54,7 +54,7 @@ class CategorieControllerTest {
     @Test
     @DisplayName("POST valide renvoie 201")
     void creer_valide_renvoie201() throws Exception {
-        when(service.creer(any(CategorieCreation.class))).thenReturn(new Categorie("Semoir", UniteFacturation.HECTARE));
+        when(service.creer(any(CategorieDTO.class))).thenReturn(new Categorie("Semoir", UniteFacturation.HECTARE));
 
         mvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"libelle\":\"Semoir\",\"uniteFacturation\":\"HECTARE\"}"))
@@ -65,7 +65,7 @@ class CategorieControllerTest {
     @Test
     @DisplayName("PUT d'un libellé déjà utilisé renvoie 409")
     void modifier_doublon_renvoie409() throws Exception {
-        when(service.modifier(eq(1), any(CategorieModification.class)))
+        when(service.modifier(eq(1), any(CategorieDTO.class)))
                 .thenThrow(new IllegalStateException("Une catégorie nommée « Semoir » existe déjà"));
 
         mvc.perform(put("/api/categories/1").contentType(MediaType.APPLICATION_JSON).content("{\"libelle\":\"Semoir\"}"))

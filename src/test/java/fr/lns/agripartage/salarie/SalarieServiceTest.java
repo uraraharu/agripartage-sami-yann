@@ -67,7 +67,7 @@ class SalarieServiceTest {
             when(repository.save(any(Salarie.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
             Salarie cree = service.creer(
-                    new SalarieCreation(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, DATE_EMBAUCHE));
+                    new SalarieDTO(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, DATE_EMBAUCHE, false));
 
             assertThat(cree.getMatricule()).isEqualTo(MATRICULE);
             assertThat(cree.getDateEmbauche()).isEqualTo(DATE_EMBAUCHE);
@@ -79,7 +79,7 @@ class SalarieServiceTest {
             when(repository.existsById(MATRICULE)).thenReturn(true);
 
             assertThatThrownBy(() -> service.creer(
-                    new SalarieCreation(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null)))
+                    new SalarieDTO(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null, false)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("Un salarié avec le matricule S01 existe déjà");
             verify(repository, never()).save(any());
@@ -89,7 +89,7 @@ class SalarieServiceTest {
         @DisplayName("un matricule mal formé est refusé par l'entité")
         void creer_matriculeInvalide_leveException() {
             assertThatThrownBy(() -> service.creer(
-                    new SalarieCreation("X1", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null)))
+                    new SalarieDTO("X1", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null, false)))
                     .isInstanceOf(IllegalArgumentException.class);
             verify(repository, never()).save(any());
         }
@@ -105,7 +105,7 @@ class SalarieServiceTest {
             when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie()));
 
             Salarie modifie = service.modifier(MATRICULE,
-                    new SalarieModification("Durand", "Léa", Poste.MECANICIEN_ATELIER, DATE_EMBAUCHE));
+                    new SalarieDTO(null, "Durand", "Léa", Poste.MECANICIEN_ATELIER, DATE_EMBAUCHE, false));
 
             assertThat(modifie.getNom()).isEqualTo("Durand");
             assertThat(modifie.getPrenom()).isEqualTo("Léa");
@@ -119,9 +119,30 @@ class SalarieServiceTest {
         void modifier_posteAbsent_leveException() {
             when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie()));
 
-            assertThatThrownBy(() -> service.modifier(MATRICULE, new SalarieModification("Durand", "Léa", null, null)))
+            assertThatThrownBy(() -> service.modifier(MATRICULE, new SalarieDTO(null, "Durand", "Léa", null, null, false)))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Le poste du salarié est obligatoire");
+        }
+
+        @Test
+        @DisplayName("modifier ignore peutConduire du DTO : il est calculé à partir du poste (RG37)")
+        void modifier_peutConduireFourni_ignore() {
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie()));
+
+            Salarie modifie = service.modifier(MATRICULE,
+                    new SalarieDTO(MATRICULE, "Martin", "Paul", Poste.MECANICIEN_ATELIER, null, true));
+
+            assertThat(modifie.peutConduire()).isFalse();
+        }
+
+        @Test
+        @DisplayName("modifier avec un matricule du corps différent de l'URL est refusé (RG36)")
+        void modifier_matriculeIncoherent_leveException() {
+            assertThatThrownBy(() -> service.modifier(MATRICULE,
+                    new SalarieDTO("S02", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null, true)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le matricule du corps (S02) ne correspond pas à celui de l'URL (S01)");
+            verify(repository, never()).findById(any());
         }
 
         @Test

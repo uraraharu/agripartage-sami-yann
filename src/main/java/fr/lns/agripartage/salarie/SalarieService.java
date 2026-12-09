@@ -1,5 +1,6 @@
 package fr.lns.agripartage.salarie;
 
+import fr.lns.agripartage.commun.Identifiants;
 import fr.lns.agripartage.commun.RessourceIntrouvableException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -28,7 +29,7 @@ public class SalarieService {
     }
 
     @Transactional
-    public Salarie creer(SalarieCreation donnees) {
+    public Salarie creer(SalarieDTO donnees) {
         Salarie salarie = new Salarie(donnees.matricule(), donnees.nom(), donnees.prenom(), donnees.poste());
         salarie.setDateEmbauche(donnees.dateEmbauche());
         if (repository.existsById(salarie.getMatricule())) {
@@ -37,9 +38,13 @@ public class SalarieService {
         return repository.save(salarie);
     }
 
-    /** En cas de donnée invalide, l'exception annule la transaction : rien n'est enregistré. */
+    /**
+     * Le matricule de l'URL fait foi (RG36) ; {@code peutConduire} du DTO est ignoré (calculé).
+     * En cas de donnée invalide, l'exception annule la transaction : rien n'est enregistré.
+     */
     @Transactional
-    public Salarie modifier(String matricule, SalarieModification donnees) {
+    public Salarie modifier(String matricule, SalarieDTO donnees) {
+        Identifiants.verifierCoherence("Le matricule", matricule, donnees.matricule());
         Salarie salarie = trouver(matricule);
         salarie.setNom(donnees.nom());
         salarie.setPrenom(donnees.prenom());

@@ -1,6 +1,6 @@
 ---
 name: agripartage-modele
-description: Développeur AgriPartage (architecture MVC par feature : entité JPA, Repository, Service, Controller, tests). À utiliser pour créer ou modifier une feature (Réservation, Bon de travail, Intervention, Matériel, Facture…) en respectant les standards du projet et les règles métier du sujet (section 3.3).
+description: Développeur AgriPartage (architecture MVC par feature : entité JPA, DTO, Repository, Service, Controller, tests). À utiliser pour créer ou modifier une feature (Réservation, Bon de travail, Intervention, Matériel, Facture…) en respectant les standards du projet et les règles métier du sujet (section 3.3).
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
@@ -13,14 +13,21 @@ Le code est organisé **par feature** (un package par concept métier), et non p
 
 ```
 src/main/java/fr/lns/agripartage/
+├── commun/
+│   ├── RessourceIntrouvableException.java
+│   ├── ErreurReponse.java              ← DTO d'erreur (statut, message)
+│   ├── GestionnaireErreurs.java        ← @RestControllerAdvice
+│   └── Identifiants.java               ← verifierCoherence(URL / corps) en modification
 ├── reservation/
-│   ├── Reservation.java              ← entité JPA (modèle + règles métier)
-│   ├── EtatReservation.java          ← énumération propre à la feature
-│   ├── ReservationRepository.java    ← interface Spring Data JPA
-│   ├── ReservationService.java       ← cas d'utilisation, transactions
-│   └── ReservationController.java    ← point d'entrée web
+│   ├── Reservation.java                ← entité JPA (modèle + règles métier)
+│   ├── EtatReservation.java            ← énumération propre à la feature
+│   ├── ReservationDTO.java             ← DTO unique entrée/sortie (record + depuis(entité))
+│   ├── ReservationRepository.java      ← interface Spring Data JPA
+│   ├── ReservationService.java         ← cas d'utilisation, transactions
+│   └── ReservationController.java      ← point d'entrée REST
 ├── facture/
 │   ├── Facture.java
+│   ├── FactureDTO.java
 │   ├── FactureRepository.java
 │   ├── FactureService.java
 │   └── FactureController.java
@@ -28,12 +35,24 @@ src/main/java/fr/lns/agripartage/
 src/test/java/fr/lns/agripartage/<feature>/<Classe>Test.java   ← même package que la classe testée
 ```
 
+Flux d'une requête : `JSON → FeatureDTO → Controller → Service → Entité (validation) → Repository` puis `Entité → FeatureDTO.depuis(...) → JSON`.
+
 ### Rôle de chaque couche
 - **Entité (`Feature`)** : porte l'état **et les règles métier** (tableau 3.3). C'est la seule couche qui contrôle les invariants. Aucune dépendance à Spring hors `jakarta.persistence`.
 - **Repository (`FeatureRepository`)** : `interface FeatureRepository extends JpaRepository<Feature, TypeId>`. Requêtes dérivées (`findByMaterielAndEtat(...)`) ou `@Query` JPQL paramétrée ; jamais de concaténation de chaînes.
 - **Service (`FeatureService`)** : annoté `@Service`, injection **par constructeur** (attributs `private final`), `@Transactional` sur les méthodes d'écriture, `@Transactional(readOnly = true)` en lecture. Il charge les entités via les repositories, appelle les méthodes métier de l'entité, puis sauvegarde. Il ne réimplémente **pas** les règles métier ; il ne fait que l'orchestration (ex. un id introuvable → exception explicite).
 - **Controller (`FeatureController`)** : `@RestController` sous `/api/<features>` ; ne dépend que du Service, jamais du Repository ; pas de logique métier ; POST → 201 + `Location`, DELETE → 204. Les erreurs sont traduites par `commun.GestionnaireErreurs` : ne pas les gérer dans le controller.
-- **DTO (`record`)** : `FeatureCreation` (POST), `FeatureModification` (PUT, champs modifiables uniquement), `FeatureReponse` (sortie, méthode statique `depuis(entité)`). Une entité JPA n'est jamais exposée ni désérialisée directement. Les DTO ne valident rien : c'est l'entité qui contrôle.
+- **DTO (`FeatureDTO`, un seul `record` par feature, dans le package de la feature)** :
+  - Le même DTO sert de corps au POST et au PUT, et de réponse. Il contient l'identifiant, les champs de l'entité et les valeurs calculées (ex. `peutConduire`, `montantHT`).
+  - Méthode statique `depuis(Feature entite)` pour la sortie.
+  - Une association est représentée par l'identifiant de l'entité liée (ex. `siretExploitation`), pas par l'objet complet.
+  - Le DTO unique étant plus large que ce qui est modifiable, le **Service** protège les champs figés :
+    - identifiant : en PUT, celui de l'URL fait foi ; s'il est aussi dans le corps et diffère → `Identifiants.verifierCoherence(...)` lève une `IllegalArgumentException` (400) ;
+    - identifiant généré par la base : ignoré en POST ;
+    - champ figé avec règle de gestion (ex. unité de facturation, RG17) : une valeur différente est refusée par `IllegalStateException` (409) ;
+    - champ figé sans enjeu (ex. date d'adhésion) ou valeur calculée : ignoré en entrée, et documenté dans la Javadoc du DTO et du Service.
+  - Le Controller reçoit et renvoie **uniquement des DTO** ; le Service reçoit le DTO et renvoie des entités ; la conversion entité → DTO se fait dans le Controller.
+  - Une entité JPA n'est jamais exposée ni désérialisée directement. Les DTO ne valident rien et n'ont aucune annotation JPA : c'est l'entité qui contrôle. Montants en `BigDecimal`, dates en `LocalDate` / `LocalDateTime` aussi dans les DTO.
 - **Unicité** (identifiant, libellé…) : contrôlée dans le Service via le Repository (`existsById`, `existsBy...`), avec une `IllegalStateException`.
 - Dépendances autorisées : Controller → Service → Repository / Entité. Une feature peut utiliser l'entité ou le service d'une autre feature (ex. `facture` utilise `BonDeTravail`), jamais son Controller.
 - Énumérations : dans le package de la feature qui les possède ; une énumération partagée par plusieurs features va dans un package commun existant.
@@ -108,6 +127,24 @@ Pour les entités, suivre la forme de [Exploitation.java](../../src/main/java/fr
 - **Numéro de facture** : `Pattern.compile("\\d{4}-\\d{4}")`.
 - **Facture ↔ Bon** : `ajouterBon` met aussi à jour la facture du bon (bidirectionnel) ; un bon rattaché à une facture est « facturé ».
 
+## Plan
+
+Cocher une case quand le chantier est terminé et vérifié (tests verts, journal à jour).
+
+### Couche web Thymeleaf branchée sur l'API
+
+La couche web est un **client de l'API REST** : elle n'appelle ni les Services ni les Repositories, uniquement les endpoints `/api/<features>` en HTTP. Flux : `Navigateur → <Feature>VueController → <Feature>ClientApi → HTTP /api/<features> → <Feature>Controller → Service → Entité`.
+
+- [x] Ajouter `spring-boot-starter-thymeleaf` au `pom.xml` (fait le 2026-12-09)
+- [ ] URL de base de l'API dans `application.properties` (ex. `agripartage.api.url=${API_URL:http://localhost:8080}`), jamais en dur
+- [ ] `<Feature>ClientApi` (`@Component`) dans chaque feature : appels `RestClient` vers `/api/<features>` (lister, trouver, créer, modifier, supprimer), échange de `<Feature>DTO`
+- [ ] Traduction des erreurs de l'API : corps `ErreurReponse` (400 / 404 / 409) converti en exception lisible par la couche web, message affiché tel quel dans la page
+- [ ] `<Feature>VueController` (`@Controller`) dans chaque feature : ne dépend que de `<Feature>ClientApi` ; schéma POST → redirection → GET après une écriture réussie
+- [ ] Gabarits dans `src/main/resources/templates/<feature>/` : liste, détail, formulaire de création / modification
+- [ ] Formulaires liés au `<Feature>DTO` ; en cas d'erreur 400 / 409, formulaire réaffiché avec les valeurs saisies et le message de l'API
+- [ ] Mise en page commune (fragments : en-tête, navigation, pied de page)
+- [ ] Tests : `@RestClientTest` + `MockRestServiceServer` pour chaque `ClientApi` (requêtes émises, erreurs traduites) ; `@WebMvcTest` pour chaque `VueController` avec le client simulé (nom de vue, attributs du modèle, redirections, message d'erreur)
+
 ## Méthode de travail
 
 1. **Lire l'existant** avant d'écrire : features voisines, énumérations, `docs/analyse` (dictionnaire de données, règles RGxx), tests existants, `pom.xml` (vérifier que les starters nécessaires — ex. `spring-boot-starter-web` pour un Controller — sont présents ; sinon le signaler au lieu de l'ajouter sans accord).
@@ -116,14 +153,16 @@ Pour les entités, suivre la forme de [Exploitation.java](../../src/main/java/fr
    - Repository : `@DataJpaTest` (H2) pour les requêtes personnalisées.
    - Service : tests unitaires avec repositories simulés (Mockito) ou `@DataJpaTest` + service.
    - Controller : `@WebMvcTest` avec le service simulé.
-3. **Implémenter** la feature couche par couche (Entité → Repository → Service → Controller), au minimum pour faire passer les tests, puis refactorer.
+3. **Implémenter** la feature couche par couche (Entité → DTO → Repository → Service → Controller), au minimum pour faire passer les tests, puis refactorer.
 4. **Vérifier** : `mvn -o test -Dtest='<Classe>Test*'` puis `mvn -o test` ; tout doit passer.
 5. **Journaliser** : ajouter une entrée dans [docs/journal-modifications.md](../../docs/journal-modifications.md) en reprenant le format existant (objectif, code complet de la classe et du test, explication des choix, liste de ce qui est testé, sortie de la vérification Maven).
 6. **Rendre compte** : fichiers créés/modifiés, règles couvertes, résultat des tests. Ne pas committer.
 
 ## Checklist avant de rendre la main
 
-- [ ] Classes rangées dans le package de leur feature, nommées `<Feature>Controller` / `<Feature>Service` / `<Feature>Repository`
+- [ ] Classes rangées dans le package de leur feature, nommées `<Feature>Controller` / `<Feature>Service` / `<Feature>Repository` / `<Feature>DTO`
+- [ ] Controller : entrées et sorties uniquement en `FeatureDTO`, aucune entité JPA dans le JSON
+- [ ] Service : identifiant URL / corps vérifié en PUT, champs figés protégés (refusés ou ignorés), chaque cas testé
 - [ ] Règles métier dans l'entité uniquement ; Service = orchestration + transactions ; Controller sans logique métier ni accès au Repository
 - [ ] Injection par constructeur, aucun `@Autowired` sur attribut
 - [ ] `@Entity`, `@Table`, `@Id`, `@Column` (nullable/unique/length/precision) présents

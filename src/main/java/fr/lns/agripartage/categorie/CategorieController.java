@@ -29,25 +29,25 @@ public class CategorieController {
     }
 
     @GetMapping
-    public List<CategorieReponse> lister() {
-        return service.lister().stream().map(CategorieReponse::depuis).toList();
+    public List<CategorieDTO> lister() {
+        return service.lister().stream().map(CategorieDTO::depuis).toList();
     }
 
     @GetMapping("/{id}")
-    public CategorieReponse trouver(@PathVariable Integer id) {
-        return CategorieReponse.depuis(service.trouver(id));
+    public CategorieDTO trouver(@PathVariable Integer id) {
+        return CategorieDTO.depuis(service.trouver(id));
     }
 
     @PostMapping
-    public ResponseEntity<CategorieReponse> creer(@RequestBody CategorieCreation donnees) {
+    public ResponseEntity<CategorieDTO> creer(@RequestBody CategorieDTO donnees) {
         Categorie categorie = service.creer(donnees);
         return ResponseEntity.created(URI.create(CHEMIN + "/" + categorie.getId()))
-                .body(CategorieReponse.depuis(categorie));
+                .body(CategorieDTO.depuis(categorie));
     }
 
     @PutMapping("/{id}")
-    public CategorieReponse modifier(@PathVariable Integer id, @RequestBody CategorieModification donnees) {
-        return CategorieReponse.depuis(service.modifier(id, donnees));
+    public CategorieDTO modifier(@PathVariable Integer id, @RequestBody CategorieDTO donnees) {
+        return CategorieDTO.depuis(service.modifier(id, donnees));
     }
 
     @DeleteMapping("/{id}")

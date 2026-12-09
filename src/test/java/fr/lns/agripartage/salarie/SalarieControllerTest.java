@@ -58,7 +58,7 @@ class SalarieControllerTest {
     @Test
     @DisplayName("POST valide renvoie 201 et l'emplacement")
     void creer_valide_renvoie201() throws Exception {
-        when(service.creer(any(SalarieCreation.class))).thenReturn(salarie());
+        when(service.creer(any(SalarieDTO.class))).thenReturn(salarie());
 
         mvc.perform(post("/api/salaries").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"matricule\":\"S01\",\"nom\":\"Martin\",\"prenom\":\"Paul\",\"poste\":\"CHAUFFEUR_MECANICIEN\"}"))
@@ -76,7 +76,7 @@ class SalarieControllerTest {
     @Test
     @DisplayName("PUT invalide renvoie 400 avec le message de l'entité")
     void modifier_invalide_renvoie400() throws Exception {
-        when(service.modifier(eq("S01"), any(SalarieModification.class)))
+        when(service.modifier(eq("S01"), any(SalarieDTO.class)))
                 .thenThrow(new IllegalArgumentException("Le nom du salarié est obligatoire"));
 
         mvc.perform(put("/api/salaries/S01").contentType(MediaType.APPLICATION_JSON)

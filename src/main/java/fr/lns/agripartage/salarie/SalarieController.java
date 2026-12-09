@@ -29,25 +29,25 @@ public class SalarieController {
     }
 
     @GetMapping
-    public List<SalarieReponse> lister() {
-        return service.lister().stream().map(SalarieReponse::depuis).toList();
+    public List<SalarieDTO> lister() {
+        return service.lister().stream().map(SalarieDTO::depuis).toList();
     }
 
     @GetMapping("/{matricule}")
-    public SalarieReponse trouver(@PathVariable String matricule) {
-        return SalarieReponse.depuis(service.trouver(matricule));
+    public SalarieDTO trouver(@PathVariable String matricule) {
+        return SalarieDTO.depuis(service.trouver(matricule));
     }
 
     @PostMapping
-    public ResponseEntity<SalarieReponse> creer(@RequestBody SalarieCreation donnees) {
+    public ResponseEntity<SalarieDTO> creer(@RequestBody SalarieDTO donnees) {
         Salarie salarie = service.creer(donnees);
         return ResponseEntity.created(URI.create(CHEMIN + "/" + salarie.getMatricule()))
-                .body(SalarieReponse.depuis(salarie));
+                .body(SalarieDTO.depuis(salarie));
     }
 
     @PutMapping("/{matricule}")
-    public SalarieReponse modifier(@PathVariable String matricule, @RequestBody SalarieModification donnees) {
-        return SalarieReponse.depuis(service.modifier(matricule, donnees));
+    public SalarieDTO modifier(@PathVariable String matricule, @RequestBody SalarieDTO donnees) {
+        return SalarieDTO.depuis(service.modifier(matricule, donnees));
     }
 
     @DeleteMapping("/{matricule}")

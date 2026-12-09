@@ -1,5 +1,6 @@
 package fr.lns.agripartage.categorie;
 
+import fr.lns.agripartage.commun.Identifiants;
 import fr.lns.agripartage.commun.RessourceIntrouvableException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -27,8 +28,9 @@ public class CategorieService {
                 .orElseThrow(() -> new RessourceIntrouvableException("Aucune catégorie avec l'identifiant " + id));
     }
 
+    /** L'identifiant éventuellement présent dans le DTO est ignoré : il est généré par la base. */
     @Transactional
-    public Categorie creer(CategorieCreation donnees) {
+    public Categorie creer(CategorieDTO donnees) {
         Categorie categorie = new Categorie(donnees.libelle(), donnees.uniteFacturation());
         if (repository.existsByLibelle(categorie.getLibelle())) {
             throw libelleDejaUtilise(categorie.getLibelle());
@@ -36,10 +38,15 @@ public class CategorieService {
         return repository.save(categorie);
     }
 
-    /** Le libellé est validé (et nettoyé) par l'entité avant le contrôle d'unicité. */
+    /**
+     * Seul le libellé est modifiable. L'identifiant de l'URL fait foi et l'unité de facturation
+     * ne peut pas changer (RG17). Le libellé est validé (et nettoyé) par l'entité avant le contrôle d'unicité.
+     */
     @Transactional
-    public Categorie modifier(Integer id, CategorieModification donnees) {
+    public Categorie modifier(Integer id, CategorieDTO donnees) {
+        Identifiants.verifierCoherence("L'identifiant", id, donnees.id());
         Categorie categorie = trouver(id);
+        verifierUniteInchangee(categorie, donnees.uniteFacturation());
         categorie.setLibelle(donnees.libelle());
         if (repository.existsByLibelleAndIdNot(categorie.getLibelle(), id)) {
             throw libelleDejaUtilise(categorie.getLibelle());
@@ -50,6 +57,12 @@ public class CategorieService {
     @Transactional
     public void supprimer(Integer id) {
         repository.delete(trouver(id));
+    }
+
+    private static void verifierUniteInchangee(Categorie categorie, UniteFacturation demandee) {
+        if (demandee != null && demandee != categorie.getUniteFacturation()) {
+            throw new IllegalStateException("L'unité de facturation d'une catégorie ne peut pas être modifiée (RG17)");
+        }
     }
 
     private static IllegalStateException libelleDejaUtilise(String libelle) {
