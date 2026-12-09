@@ -1,6 +1,5 @@
-package fr.lns.agripartage.model;
+package fr.lns.agripartage.salarie;
 
-import fr.lns.agripartage.model.enums.Poste;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

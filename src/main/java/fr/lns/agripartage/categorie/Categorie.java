@@ -1,6 +1,5 @@
-package fr.lns.agripartage.model;
+package fr.lns.agripartage.categorie;
 
-import fr.lns.agripartage.model.enums.UniteFacturation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

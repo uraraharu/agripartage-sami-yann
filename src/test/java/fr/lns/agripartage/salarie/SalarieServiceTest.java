@@ -1,0 +1,138 @@
+package fr.lns.agripartage.salarie;
+
+import fr.lns.agripartage.commun.RessourceIntrouvableException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class SalarieServiceTest {
+
+    private static final String MATRICULE = "S01";
+    private static final LocalDate DATE_EMBAUCHE = LocalDate.of(2018, 9, 1);
+
+    @Mock
+    private SalarieRepository repository;
+
+    @InjectMocks
+    private SalarieService service;
+
+    private static Salarie salarie() {
+        return new Salarie(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN);
+    }
+
+    @Test
+    @DisplayName("lister trie les salariés par nom puis prénom")
+    void lister_trieParNomPrenom() {
+        List<Salarie> salaries = List.of(salarie());
+        when(repository.findAll(Sort.by("nom", "prenom"))).thenReturn(salaries);
+
+        assertThat(service.lister()).isSameAs(salaries);
+    }
+
+    @Test
+    @DisplayName("trouver lève une exception si le matricule est inconnu")
+    void trouver_matriculeInconnu_leveException() {
+        when(repository.findById(MATRICULE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.trouver(MATRICULE))
+                .isInstanceOf(RessourceIntrouvableException.class)
+                .hasMessage("Aucun salarié avec le matricule S01");
+    }
+
+    @Nested
+    @DisplayName("Création")
+    class Creation {
+
+        @Test
+        @DisplayName("un salarié nouveau est enregistré avec sa date d'embauche")
+        void creer_matriculeLibre_enregistre() {
+            when(repository.existsById(MATRICULE)).thenReturn(false);
+            when(repository.save(any(Salarie.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            Salarie cree = service.creer(
+                    new SalarieCreation(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, DATE_EMBAUCHE));
+
+            assertThat(cree.getMatricule()).isEqualTo(MATRICULE);
+            assertThat(cree.getDateEmbauche()).isEqualTo(DATE_EMBAUCHE);
+        }
+
+        @Test
+        @DisplayName("un matricule déjà utilisé est refusé (RG36)")
+        void creer_matriculeExistant_leveException() {
+            when(repository.existsById(MATRICULE)).thenReturn(true);
+
+            assertThatThrownBy(() -> service.creer(
+                    new SalarieCreation(MATRICULE, "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null)))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Un salarié avec le matricule S01 existe déjà");
+            verify(repository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("un matricule mal formé est refusé par l'entité")
+        void creer_matriculeInvalide_leveException() {
+            assertThatThrownBy(() -> service.creer(
+                    new SalarieCreation("X1", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN, null)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            verify(repository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Modification et suppression")
+    class ModificationSuppression {
+
+        @Test
+        @DisplayName("modifier met à jour nom, prénom, poste et date d'embauche")
+        void modifier_donneesValides_metAJour() {
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie()));
+
+            Salarie modifie = service.modifier(MATRICULE,
+                    new SalarieModification("Durand", "Léa", Poste.MECANICIEN_ATELIER, DATE_EMBAUCHE));
+
+            assertThat(modifie.getNom()).isEqualTo("Durand");
+            assertThat(modifie.getPrenom()).isEqualTo("Léa");
+            assertThat(modifie.getPoste()).isEqualTo(Poste.MECANICIEN_ATELIER);
+            assertThat(modifie.getDateEmbauche()).isEqualTo(DATE_EMBAUCHE);
+            assertThat(modifie.peutConduire()).isFalse();
+        }
+
+        @Test
+        @DisplayName("modifier avec un poste absent est refusé")
+        void modifier_posteAbsent_leveException() {
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie()));
+
+            assertThatThrownBy(() -> service.modifier(MATRICULE, new SalarieModification("Durand", "Léa", null, null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le poste du salarié est obligatoire");
+        }
+
+        @Test
+        @DisplayName("supprimer supprime le salarié trouvé")
+        void supprimer_matriculeExistant_supprime() {
+            Salarie salarie = salarie();
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie));
+
+            service.supprimer(MATRICULE);
+
+            verify(repository).delete(salarie);
+        }
+    }
+}
