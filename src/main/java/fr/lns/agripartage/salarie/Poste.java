@@ -1,4 +1,4 @@
-package fr.lns.agripartage.model.enums;
+package fr.lns.agripartage.salarie;
 
 /** Poste occupé par un salarié de la CUMA (RG36, RG37). */
 public enum Poste {

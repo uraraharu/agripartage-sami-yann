@@ -1,6 +1,5 @@
-package fr.lns.agripartage.model;
+package fr.lns.agripartage.salarie;
 
-import fr.lns.agripartage.model.enums.Poste;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

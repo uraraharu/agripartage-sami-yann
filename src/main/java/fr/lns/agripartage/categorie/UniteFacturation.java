@@ -1,4 +1,4 @@
-package fr.lns.agripartage.model.enums;
+package fr.lns.agripartage.categorie;
 
 /** Unité de facturation d'une catégorie de matériel (RG17). */
 public enum UniteFacturation {
