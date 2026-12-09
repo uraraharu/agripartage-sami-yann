@@ -1,0 +1,177 @@
+# Plan de répartition du travail – AgriPartage
+
+Équipe : **Sami** (@SLONG3RAS) et **Yann** (@uraraharu).
+État au 2026-12-09. Ce plan ne liste que le **travail restant** ; ce qui est déjà livré est rappelé en section 1 pour situer le point de départ.
+
+Le sujet ne demande que la couche modèle ; l'équipe va jusqu'à une **application web complète**, en 4 lots :
+
+| Lot | Sami | Yann |
+|---|---|---|
+| 1 — Modèle et API REST | Personne, TauxHoraire, Piece, Reservation, Intervention | CI, Tarif, Materiel, BonTravail, Facture |
+| 2 — Interface web | Exploitations, salariés, réservations, atelier, tableau de bord | Socle web, catégories et tarifs, matériel, bons, facturation |
+| 3 — Comptes et sécurité | Rôles, règles d'accès | Connexion, durcissement |
+| 4 — Mise en production | Migrations, documentation | Docker, CI complète |
+
+## 1. Point de départ (déjà fait, hors plan)
+
+- Analyse : dictionnaire des données, règles RG1 à RG52, données calculées / synonymes / anomalies, notes par cas, MCD.
+- Sécurité de la forge : ruleset `main`, CODEOWNERS, Dependabot, protection des secrets (`docs/SECURITE-FORGE.md`, sections 1 à 5).
+- Socle technique : Spring Boot, JPA, PostgreSQL / H2, Docker, starters web et Thymeleaf, package `commun` (gestion des erreurs).
+- Features complètes (entité, DTO, Repository, Service, Controller, tests) : `exploitation` (+ `FormeJuridique`), `categorie` (+ `UniteFacturation`), `salarie` (+ `Poste`).
+
+## 2. Principes de répartition
+
+- **Une feature = un responsable = une branche = une PR.** La feature est livrée complète : entité, DTO, Repository, Service, Controller, tests, entrée dans le journal (checklist de l'agent `agripartage-modele`).
+- **Relecture croisée** : chaque PR est approuvée par l'autre membre (ruleset `main` : 1 approbation + code owners).
+- **Deux flux parallèles** qui suivent les dépendances du modèle :
+  - **Sami** : flux « personnes et usages » (Personne, TauxHoraire, Pièce, Réservation, Intervention) ;
+  - **Yann** : flux « matériel et argent » (CI, Tarif, Matériel, Bon de travail, Facture).
+- Quand une feature dépend d'une feature de l'autre flux encore en cours, on commence par la partie autonome et on branche l'association après la fusion de la dépendance.
+
+## 3. Relais entre Sami et Yann
+
+Six tâches du lot 1 attendent une tâche de l'autre personne ; E6 (revue finale) se fait à deux, après tout le reste.
+
+| Tâche | Attend | Pourquoi |
+|---|---|---|
+| C1 Reservation (Sami) | B1 Materiel, B4 Liens du matériel (Yann) | Une réservation porte sur un matériel ; seul son responsable la confirme. |
+| D1 Intervention (Sami) | C2 BonTravail, B1 (Yann) | Une intervention porte sur un matériel ; une casse est rattachée à un bon. |
+| E2 Test de bout en bout (Sami) | D3 Facture (Yann) | Le test se termine par la facture 2026-0214. |
+| B4 Liens du matériel (Yann) | A3 Personne (Sami) | Le responsable d'un matériel est une Personne. |
+| C2 BonTravail (Yann) | A6 TauxHoraire, C1 Reservation (Sami) | `montantHT()` utilise le taux du chauffeur ; un bon peut venir d'une réservation. |
+| D3 Facture (Yann) | D1 Intervention (Sami) | Les franchises de casse viennent des interventions. |
+
+**Limiter l'attente** : C2 sans le lien réservation, D1 sans le cas casse, D3 sans les franchises, B4 sans le responsable, puis on ajoute le lien après la fusion de l'autre tâche. Trois points bloquent vraiment : **A3 Personne** (Sami, en premier), **B1 Materiel** (Yann, tôt), **A6 TauxHoraire** (Sami, avant `montantHT()`).
+
+## 3 bis. Graphe PERT du lot 1
+
+![Graphe PERT du lot 1](pert-lot1.png)
+
+Pas encore de dates : le PERT donne l'**ordre** des tâches, compté en étapes et non en jours. Une case = une tâche (numéro, étape à partir de laquelle elle peut commencer) ; bande du haut : Sami, bande du bas : Yann ; en rouge, la plus longue chaîne de dépendances (8 étapes), qui passe cinq fois de l'un à l'autre.
+
+| Étape | Sami | Yann |
+|---|---|---|
+| 1 | **A3 Personne**, A6 TauxHoraire, B5 Piece, E3 Règles déduites, E5 README | A1 CI, A2 CODEOWNERS, **A5 Tarif**, **B1 Materiel** |
+| 2 | A4 Liens Personne | B2 Automoteur, B3 OutilAttele, **B4 Liens matériel**, E4 Doc de la CI |
+| 3 | **C1 Reservation** | *attend l'autre* |
+| 4 | *attend l'autre* | **C2 BonTravail** |
+| 5 | **D1 Intervention** | *attend l'autre* |
+| 6 | **D2 UtilisationPiece** | **D3 Facture** |
+| 7 | **E2 Test complet** | **E1 Facture du mois** |
+| 8 | **E6 Revue finale** (à deux) | **E6 Revue finale** (à deux) |
+
+En gras : la plus longue chaîne. « Attend l'autre » : c'est le moment d'avancer les tâches indépendantes (E3, E5, A2, A4, B3, B5, E4…).
+
+## 4. Lot 1 – Modèle et API REST (en cours)
+
+### Phase A – Fondations (en parallèle, tout de suite)
+
+| # | Tâche | Responsable | Dépend de | Règles | Issue |
+|---|---|---|---|---|---|
+| A1 | Réparer la CI : `setup-java` 21 + `mvn -B verify` (le workflow `blank.yml` ne configure pas Java 21 alors que le `pom.xml` l'exige, et garde des lignes du modèle d'exemple ; or les checks sont obligatoires sur `main`) | Yann | – | – | à créer |
+| A2 | Mettre à jour `CODEOWNERS` : le motif `src/main/java/**/model/` ne correspond plus à rien depuis le passage à l'organisation par feature | Yann | – | – | à créer |
+| A3 | Feature `personne` : nom, prénom, téléphone, e-mail | Sami | Exploitation ✔ | RG4 | #10 |
+| A4 | Liens Exploitation ↔ Personne : `ajouterMembre` / `retirerMembre`, représentant unique choisi parmi les membres | Sami | A3 | RG4, RG5, RG6 | #29 |
+| A5 | Classe d'association `Tarif` (catégorie × année, prix > 0) + `Categorie.tarifPour(annee)` | Yann | Categorie ✔ | RG16 à RG19 | à créer |
+| A6 | Classe d'association `TauxHoraire` (salarié × année, taux > 0) + `Salarie.tauxPour(annee)` | Sami | Salarie ✔ | RG36 | à créer |
+
+### Phase B – Matériel et pièces
+
+| # | Tâche | Responsable | Dépend de | Règles | Issue |
+|---|---|---|---|---|---|
+| B1 | `Materiel` abstraite (`JOINED`), `EtatMateriel`, numéro d'inventaire XXX-NN, lien catégorie | Yann | Categorie ✔ | RG7, RG8, RG9, RG12, RG13 | #12 |
+| B2 | `Automoteur` : puissance, compteur qui ne fait qu'augmenter, immatriculation unique si renseignée | Yann | B1 | RG10, RG15 | #13 |
+| B3 | `OutilAttele` : largeur de travail, puissance minimale | Yann | B1 | RG11 | #14 |
+| B4 | Liens Matériel → responsable (Personne) et Catégorie → Tarif | Yann | A3, A5, B1 | RG14 | #30 |
+| B5 | Feature `piece` : référence, libellé, prix, stock ≥ 0 | Sami | – | RG44 | #19 |
+
+### Phase C – Usages du matériel
+
+| # | Tâche | Responsable | Dépend de | Règles | Issue |
+|---|---|---|---|---|---|
+| C1 | Feature `reservation` : `EtatReservation`, constructeur (fin > début), `chevauche`, `confirmer` (par le responsable, matériel disponible, sans chevauchement confirmé), `annuler`, lien bidirectionnel Matériel ↔ Réservation | Sami | A3, B1, B4 | RG20 à RG26 | #15 |
+| C2 | Feature `bondetravail` : quantité > 0, compteurs d'automoteur, chauffeur (chauffeur-mécanicien, heures ≤ heures moteur), réservation facultative cohérente, `montantHT()` avec le tarif et le taux **de l'année du bon** | Yann | A5, A6, B2, C1 | RG27 à RG35, RG37 | #16 |
+
+### Phase D – Atelier et facturation
+
+| # | Tâche | Responsable | Dépend de | Règles | Issue |
+|---|---|---|---|---|---|
+| D1 | Feature `intervention` : `TypeIntervention`, un matériel et un salarié, casse ⇒ bon + franchise obligatoires | Sami | B1, C2 | RG38 à RG41 | #18 |
+| D2 | Classe d'association `UtilisationPiece` : quantité > 0, prix figé, baisse du stock ; `coutPieces()` et `Materiel.coutEntretien(annee)` | Sami | B5, D1 | RG42 à RG44 | à créer |
+| D3 | Feature `facture` : numéro AAAA-NNNN, `StatutFacture`, `ajouterBon` (non facturé, même exploitation, même mois), franchises, `totalHT()` / `totalTTC()`, échéance à 30 jours, retard, paiement | Yann | C2, D1 | RG45 à RG52 | #20 |
+
+### Phase E – Intégration et finitions (à deux)
+
+| # | Tâche | Responsable | Dépend de |
+|---|---|---|---|
+| E1 | Service de génération de la facture mensuelle d'une exploitation (bons du mois + franchises, numérotation remise à 0001 chaque année) | Yann | D3 |
+| E2 | Test de bout en bout sur l'exemple des documents : bon 0412 → fiche A-2026-087 → facture 2026-0214 (HT 3 104,50 €, TTC 3 725,40 €), recalcul 2027 au tarif 2026 | Sami | D2, D3 |
+| E3 | Trancher les règles déduites (D) — RG13, RG26, RG32, RG35, RG37, RG44 : choisir l'hypothèse retenue, la justifier dans `docs/analyse`, vérifier que le code la suit | Sami | – |
+| E4 | Compléter `docs/SECURITE-FORGE.md` section 6 (CI) une fois A1 en place | Yann | A1 |
+| E5 | Rédiger la présentation du projet dans le `README.md` | Sami | – |
+| E6 | Revue finale du lot : checklist de l'agent, couverture de tests ≥ 80 %, journal à jour | les deux | tout le lot |
+
+### Bilan de charge du lot 1
+
+| | Sami | Yann |
+|---|---|---|
+| Features | Personne, TauxHoraire, Pièce, Réservation, Intervention, UtilisationPiece | Tarif, Matériel, Automoteur, OutilAttele, Bon de travail, Facture |
+| Transverse | test de bout en bout, validation des règles (D), README | CI, CODEOWNERS, génération mensuelle, doc CI |
+
+La Facture et le Bon de travail sont les plus lourds : ils sont chez Yann, compensés côté Sami par la Réservation, l'Intervention et ses pièces, et le test de bout en bout.
+
+## 5. Lots 2 à 4 – Application web complète
+
+Les lots se chevauchent : chaque tâche démarre dès que ses prérequis (colonne « Dépend de ») sont fusionnés.
+
+### Lot 2 – Interface web (Thymeleaf, branchée sur l'API)
+
+Chaque écran est un client de l'API REST du lot 1. W1 bloque tous les écrans : Yann peut le faire pendant les étapes où il attend Sami (étapes 3 et 5 du lot 1).
+
+| # | Tâche | Responsable | Dépend de | Règles |
+|---|---|---|---|---|
+| W1 | Socle web : URL de l'API configurable, client HTTP commun, erreurs `ErreurReponse` (400/404/409) affichées en clair, mise en page commune | Yann | A1 | – |
+| W2 | Écrans Exploitations et personnes : listes, fiches, membres, représentant | Sami | W1, A4 | RG1 à RG6 |
+| W3 | Écrans Salariés : fiches, poste, taux horaire par année | Sami | W1, A6 | RG36 |
+| W4 | Écrans Réservations : planning par matériel, demande, confirmation par le responsable, annulation, conflits | Sami | W1, C1 | RG20 à RG26 |
+| W5 | Écrans Atelier : interventions, pièces utilisées, stock | Sami | W1, D2 | RG38 à RG44 |
+| W6 | Écrans Catégories et tarifs annuels | Yann | W1, A5 | RG16 à RG19 |
+| W7 | Écrans Matériel : parc, état, responsable, coût d'entretien annuel | Yann | W1, B4 | RG7 à RG15 |
+| W8 | Écrans Bons de travail : saisie après utilisation, compteurs, chauffeur, montant HT | Yann | W1, C2 | RG27 à RG35 |
+| W9 | Écrans Facturation : génération du mois, détail des factures, paiement, retards | Yann | W1, E1 | RG45 à RG52 |
+| W10 | Tableau de bord : réservations du jour, matériels en panne, factures en retard | Sami | W4, W9 | – |
+
+### Lot 3 – Comptes et sécurité
+
+Rôles tirés du sujet : adhérent, responsable de matériel, trésorière, mécanicien, plus un administrateur.
+
+| # | Tâche | Responsable | Dépend de | Règles |
+|---|---|---|---|---|
+| S1 | Connexion : Spring Security, mots de passe hachés, compte lié à une Personne ou un Salarié, identité transmise de la couche web à l'API | Yann | W1 | – |
+| S2 | Rôles : accès aux écrans et à l'API selon le rôle | Sami | S1 | – |
+| S3 | Règles d'accès métier : un adhérent ne voit que son exploitation, seul le responsable confirme, factures au représentant | Sami | S2, C1, D3 | RG6, RG24 |
+| S4 | Durcissement : CSRF, en-têtes de sécurité, sessions, erreurs sans détail technique, tests de sécurité | Yann | S1 | – |
+
+### Lot 4 – Mise en production
+
+| # | Tâche | Responsable | Dépend de |
+|---|---|---|---|
+| P1 | Migrations de schéma : Flyway à la place de `ddl-auto=update`, jeu de démonstration tiré des documents A à E | Sami | lot 1 |
+| P2 | Docker de production : image, docker-compose, secrets dans `.env`, vérification de santé | Yann | P1 |
+| P3 | CI complète : build, tests, image Docker, analyse de sécurité du code | Yann | A1, P2 |
+| P4 | Documentation : guide d'installation, guide utilisateur par rôle | Sami | W10, S3 |
+| P5 | Recette finale : scénarios complets dans l'interface (réserver, utiliser, facturer), tests de bout en bout | les deux | tout |
+
+### Charge de travail (en tâches, une tâche à deux compte pour moitié)
+
+| | Sami | Yann |
+|---|---|---|
+| Lot 1 | 10,5 | 11,5 |
+| Lot 2 | 5 | 5 |
+| Lot 3 | 2 | 2 |
+| Lot 4 | 2,5 | 2,5 |
+| **Total** | **20 sur 41 (49 %)** | **21 sur 41 (51 %)** |
+
+## 6. Issues GitHub à créer plus tard
+
+Le tableau Kanban ne contient pas encore : la réparation de la CI (A1), CODEOWNERS (A2), `Tarif` (A5), `TauxHoraire` (A6), `UtilisationPiece` (D2), la phase E et toutes les tâches des lots 2 à 4.
