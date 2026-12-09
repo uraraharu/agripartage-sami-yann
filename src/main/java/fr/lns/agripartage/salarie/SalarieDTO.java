@@ -2,8 +2,12 @@ package fr.lns.agripartage.salarie;
 
 import java.time.LocalDate;
 
-/** Représentation d'un salarié renvoyée par l'API, avec son aptitude à conduire (RG37). */
-public record SalarieReponse(
+/**
+ * Représentation d'un salarié échangée par l'API, en entrée comme en sortie.
+ * {@code peutConduire} est calculé par l'entité (RG37) : renseigné en sortie, ignoré en entrée.
+ * En modification, le matricule de l'URL fait foi (RG36).
+ */
+public record SalarieDTO(
         String matricule,
         String nom,
         String prenom,
@@ -11,8 +15,8 @@ public record SalarieReponse(
         LocalDate dateEmbauche,
         boolean peutConduire) {
 
-    public static SalarieReponse depuis(Salarie salarie) {
-        return new SalarieReponse(
+    public static SalarieDTO depuis(Salarie salarie) {
+        return new SalarieDTO(
                 salarie.getMatricule(),
                 salarie.getNom(),
                 salarie.getPrenom(),

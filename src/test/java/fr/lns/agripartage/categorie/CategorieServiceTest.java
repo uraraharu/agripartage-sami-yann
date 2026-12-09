@@ -64,10 +64,21 @@ class CategorieServiceTest {
             when(repository.existsByLibelle("Tracteur")).thenReturn(false);
             when(repository.save(any(Categorie.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-            Categorie creee = service.creer(new CategorieCreation("  Tracteur ", UniteFacturation.HEURE));
+            Categorie creee = service.creer(new CategorieDTO(null, "  Tracteur ", UniteFacturation.HEURE));
 
             assertThat(creee.getLibelle()).isEqualTo("Tracteur");
             assertThat(creee.getUniteFacturation()).isEqualTo(UniteFacturation.HEURE);
+        }
+
+        @Test
+        @DisplayName("l'identifiant fourni dans le DTO est ignoré : il est généré par la base")
+        void creer_identifiantFourni_ignore() {
+            when(repository.existsByLibelle("Tracteur")).thenReturn(false);
+            when(repository.save(any(Categorie.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            Categorie creee = service.creer(new CategorieDTO(42, "Tracteur", UniteFacturation.HEURE));
+
+            assertThat(creee.getId()).isNull();
         }
 
         @Test
@@ -75,7 +86,7 @@ class CategorieServiceTest {
         void creer_libelleExistant_leveException() {
             when(repository.existsByLibelle("Tracteur")).thenReturn(true);
 
-            assertThatThrownBy(() -> service.creer(new CategorieCreation("Tracteur", UniteFacturation.HEURE)))
+            assertThatThrownBy(() -> service.creer(new CategorieDTO(null, "Tracteur", UniteFacturation.HEURE)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("Une catégorie nommée « Tracteur » existe déjà");
             verify(repository, never()).save(any());
@@ -84,7 +95,7 @@ class CategorieServiceTest {
         @Test
         @DisplayName("une unité de facturation absente est refusée par l'entité")
         void creer_uniteAbsente_leveException() {
-            assertThatThrownBy(() -> service.creer(new CategorieCreation("Tracteur", null)))
+            assertThatThrownBy(() -> service.creer(new CategorieDTO(null, "Tracteur", null)))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("L'unité de facturation est obligatoire");
             verify(repository, never()).save(any());
@@ -101,7 +112,7 @@ class CategorieServiceTest {
             when(repository.findById(ID)).thenReturn(Optional.of(tracteur()));
             when(repository.existsByLibelleAndIdNot("Tracteur vigneron", ID)).thenReturn(false);
 
-            Categorie modifiee = service.modifier(ID, new CategorieModification("Tracteur vigneron"));
+            Categorie modifiee = service.modifier(ID, new CategorieDTO(null, "Tracteur vigneron", null));
 
             assertThat(modifiee.getLibelle()).isEqualTo("Tracteur vigneron");
             assertThat(modifiee.getUniteFacturation()).isEqualTo(UniteFacturation.HEURE);
@@ -113,9 +124,41 @@ class CategorieServiceTest {
             when(repository.findById(ID)).thenReturn(Optional.of(tracteur()));
             when(repository.existsByLibelleAndIdNot("Semoir", ID)).thenReturn(true);
 
-            assertThatThrownBy(() -> service.modifier(ID, new CategorieModification("Semoir")))
+            assertThatThrownBy(() -> service.modifier(ID, new CategorieDTO(null, "Semoir", null)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("Une catégorie nommée « Semoir » existe déjà");
+        }
+
+        @Test
+        @DisplayName("modifier en renvoyant la même unité de facturation est accepté")
+        void modifier_uniteIdentique_accepte() {
+            when(repository.findById(ID)).thenReturn(Optional.of(tracteur()));
+            when(repository.existsByLibelleAndIdNot("Tracteur vigneron", ID)).thenReturn(false);
+
+            Categorie modifiee = service.modifier(ID, new CategorieDTO(ID, "Tracteur vigneron", UniteFacturation.HEURE));
+
+            assertThat(modifiee.getLibelle()).isEqualTo("Tracteur vigneron");
+        }
+
+        @Test
+        @DisplayName("modifier l'unité de facturation est refusé (RG17)")
+        void modifier_uniteDifferente_leveException() {
+            Categorie categorie = tracteur();
+            when(repository.findById(ID)).thenReturn(Optional.of(categorie));
+
+            assertThatThrownBy(() -> service.modifier(ID, new CategorieDTO(null, "Tracteur", UniteFacturation.JOUR)))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("L'unité de facturation d'une catégorie ne peut pas être modifiée (RG17)");
+            assertThat(categorie.getUniteFacturation()).isEqualTo(UniteFacturation.HEURE);
+        }
+
+        @Test
+        @DisplayName("modifier avec un identifiant du corps différent de l'URL est refusé")
+        void modifier_identifiantIncoherent_leveException() {
+            assertThatThrownBy(() -> service.modifier(ID, new CategorieDTO(2, "Tracteur", null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("L'identifiant du corps (2) ne correspond pas à celui de l'URL (1)");
+            verify(repository, never()).findById(any());
         }
 
         @Test
