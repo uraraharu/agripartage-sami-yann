@@ -57,4 +57,33 @@ public class SalarieService {
     public void supprimer(String matricule) {
         repository.delete(trouver(matricule));
     }
+
+    public List<TauxHoraire> listerTauxHoraires(String matricule) {
+        return trouver(matricule).getTauxHoraires();
+    }
+
+    public TauxHoraire trouverTauxHoraire(String matricule, int annee) {
+        return trouver(matricule).getTauxHoraires().stream()
+                .filter(taux -> taux.getAnnee() == annee)
+                .findFirst()
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "Aucun taux horaire pour le salarié « " + matricule + " » en " + annee));
+    }
+
+    @Transactional
+    public TauxHoraire ajouterTauxHoraire(String matricule, TauxHoraireDTO donnees) {
+        if (donnees.annee() == null) {
+            throw new IllegalArgumentException("L'année du taux horaire est obligatoire");
+        }
+        Salarie salarie = trouver(matricule);
+        return salarie.ajouterTauxHoraire(donnees.annee(), donnees.tauxHoraire());
+    }
+
+    @Transactional
+    public TauxHoraire modifierTauxHoraire(String matricule, int annee, TauxHoraireDTO donnees) {
+        Identifiants.verifierCoherence("L'année", annee, donnees.annee());
+        TauxHoraire taux = trouverTauxHoraire(matricule, annee);
+        taux.setTauxHoraire(donnees.tauxHoraire());
+        return taux;
+    }
 }

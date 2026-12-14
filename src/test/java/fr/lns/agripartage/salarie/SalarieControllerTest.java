@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -91,5 +92,45 @@ class SalarieControllerTest {
         mvc.perform(delete("/api/salaries/S01")).andExpect(status().isNoContent());
 
         verify(service).supprimer("S01");
+    }
+
+    @Test
+    @DisplayName("GET /api/salaries/{matricule}/taux renvoie les taux horaires du salarié")
+    void listerTauxHoraires_renvoie200() throws Exception {
+        Salarie salarie = salarie();
+        TauxHoraire taux = salarie.ajouterTauxHoraire(2026, new BigDecimal("31.00"));
+        when(service.listerTauxHoraires("S01")).thenReturn(List.of(taux));
+
+        mvc.perform(get("/api/salaries/S01/taux"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].annee").value(2026))
+                .andExpect(jsonPath("$[0].tauxHoraire").value(31.00));
+    }
+
+    @Test
+    @DisplayName("POST /api/salaries/{matricule}/taux renvoie 201 et l'emplacement")
+    void ajouterTauxHoraire_renvoie201() throws Exception {
+        Salarie salarie = salarie();
+        TauxHoraire taux = salarie.ajouterTauxHoraire(2026, new BigDecimal("31.00"));
+        when(service.ajouterTauxHoraire(eq("S01"), any(TauxHoraireDTO.class))).thenReturn(taux);
+
+        mvc.perform(post("/api/salaries/S01/taux").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"annee\":2026,\"tauxHoraire\":31.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/salaries/S01/taux/2026"))
+                .andExpect(jsonPath("$.tauxHoraire").value(31.00));
+    }
+
+    @Test
+    @DisplayName("PUT /api/salaries/{matricule}/taux/{annee} met à jour le taux horaire")
+    void modifierTauxHoraire_renvoie200() throws Exception {
+        Salarie salarie = salarie();
+        TauxHoraire taux = salarie.ajouterTauxHoraire(2026, new BigDecimal("32.50"));
+        when(service.modifierTauxHoraire(eq("S01"), eq(2026), any(TauxHoraireDTO.class))).thenReturn(taux);
+
+        mvc.perform(put("/api/salaries/S01/taux/2026").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tauxHoraire\":32.50}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tauxHoraire").value(32.50));
     }
 }

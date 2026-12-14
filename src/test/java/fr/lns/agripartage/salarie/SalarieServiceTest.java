@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -154,6 +155,60 @@ class SalarieServiceTest {
             service.supprimer(MATRICULE);
 
             verify(repository).delete(salarie);
+        }
+    }
+
+    @Nested
+    @DisplayName("Taux horaires (RG36)")
+    class TauxHoraires {
+
+        @Test
+        @DisplayName("ajouterTauxHoraire enregistre un nouveau taux pour le salarié")
+        void ajouterTauxHoraire_valide_ajoute() {
+            Salarie salarie = salarie();
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie));
+
+            TauxHoraire taux = service.ajouterTauxHoraire(
+                    MATRICULE, new TauxHoraireDTO(2026, new BigDecimal("31.00")));
+
+            assertThat(taux.getAnnee()).isEqualTo(2026);
+            assertThat(taux.getTauxHoraire()).isEqualByComparingTo("31.00");
+        }
+
+        @Test
+        @DisplayName("ajouterTauxHoraire refuse une année nulle")
+        void ajouterTauxHoraire_anneeNulle_leveException() {
+            assertThatThrownBy(() -> service.ajouterTauxHoraire(
+                    MATRICULE, new TauxHoraireDTO(null, new BigDecimal("31.00"))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("L'année du taux horaire est obligatoire");
+        }
+
+        @Test
+        @DisplayName("modifierTauxHoraire met à jour le taux existant et refuse une année incohérente")
+        void modifierTauxHoraire_valideEtIncoherent() {
+            Salarie salarie = salarie();
+            salarie.ajouterTauxHoraire(2026, new BigDecimal("31.00"));
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie));
+
+            TauxHoraire modifie = service.modifierTauxHoraire(
+                    MATRICULE, 2026, new TauxHoraireDTO(2026, new BigDecimal("32.50")));
+            assertThat(modifie.getTauxHoraire()).isEqualByComparingTo("32.50");
+
+            assertThatThrownBy(() -> service.modifierTauxHoraire(
+                    MATRICULE, 2026, new TauxHoraireDTO(2025, new BigDecimal("33.00"))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("L'année du corps (2025) ne correspond pas à celui de l'URL (2026)");
+        }
+
+        @Test
+        @DisplayName("trouverTauxHoraire lève une exception si l'année n'existe pas")
+        void trouverTauxHoraire_anneeAbsente_leveException() {
+            when(repository.findById(MATRICULE)).thenReturn(Optional.of(salarie()));
+
+            assertThatThrownBy(() -> service.trouverTauxHoraire(MATRICULE, 2027))
+                    .isInstanceOf(RessourceIntrouvableException.class)
+                    .hasMessage("Aucun taux horaire pour le salarié « S01 » en 2027");
         }
     }
 }

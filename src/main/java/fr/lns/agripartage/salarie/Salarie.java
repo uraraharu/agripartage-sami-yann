@@ -1,13 +1,19 @@
 package fr.lns.agripartage.salarie;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -39,6 +45,10 @@ public class Salarie {
     @Enumerated(EnumType.STRING)
     @Column(name = "poste", length = 25, nullable = false)
     private Poste poste;
+
+    /** RG36 : un taux horaire par année, les anciens taux sont conservés. */
+    @OneToMany(mappedBy = "salarie", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<TauxHoraire> tauxHoraires = new ArrayList<>();
 
     /** Constructeur réservé à JPA. */
     protected Salarie() {
@@ -99,6 +109,46 @@ public class Salarie {
     /** RG37 : seul un chauffeur-mécanicien peut être chauffeur sur un bon de travail. */
     public boolean peutConduire() {
         return poste == Poste.CHAUFFEUR_MECANICIEN;
+    }
+
+    // ---------- Taux horaires ----------
+
+    /** Taux horaires du salarié, du plus ancien au plus récent (liste non modifiable). */
+    public List<TauxHoraire> getTauxHoraires() {
+        return tauxHoraires.stream().sorted(Comparator.comparingInt(TauxHoraire::getAnnee)).toList();
+    }
+
+    /**
+     * Enregistre le taux horaire du salarié pour une année (RG36) et maintient l'association des deux côtés.
+     *
+     * @throws IllegalArgumentException si l'année ou le taux horaire est invalide
+     * @throws IllegalStateException    si le salarié a déjà un taux horaire pour cette année
+     */
+    public TauxHoraire ajouterTauxHoraire(int annee, BigDecimal tauxHoraire) {
+        if (chercherTauxHoraire(annee) != null) {
+            throw new IllegalStateException(
+                    "Le salarié « " + matricule + " » a déjà un taux horaire pour l'année " + annee);
+        }
+        TauxHoraire taux = new TauxHoraire(this, annee, tauxHoraire);
+        tauxHoraires.add(taux);
+        return taux;
+    }
+
+    /**
+     * Taux horaire à appliquer pour une année, par exemple celle d'un bon de travail (RG33, RG36).
+     *
+     * @throws IllegalStateException si aucun taux horaire n'a été enregistré pour cette année
+     */
+    public TauxHoraire tauxPour(int annee) {
+        TauxHoraire taux = chercherTauxHoraire(annee);
+        if (taux == null) {
+            throw new IllegalStateException("Aucun taux horaire pour le salarié « " + matricule + " » en " + annee);
+        }
+        return taux;
+    }
+
+    private TauxHoraire chercherTauxHoraire(int annee) {
+        return tauxHoraires.stream().filter(taux -> taux.getAnnee() == annee).findFirst().orElse(null);
     }
 
     // ---------- Validation ----------
