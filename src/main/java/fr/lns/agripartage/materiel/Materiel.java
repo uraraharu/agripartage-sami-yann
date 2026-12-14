@@ -239,9 +239,20 @@ public abstract class Materiel {
         this.responsable = validerResponsable(responsable);
     }
 
-    /** RG24 : vrai si la personne est le responsable du matériel, seul habilité à confirmer ses réservations. */
+    /**
+     * RG24 : vrai si la personne est le responsable du matériel, seul habilité à confirmer ses réservations.
+     * Comparaison par {@code getId()} : le responsable relu en base est un proxy Hibernate, dont les champs
+     * ne sont pas renseignés.
+     */
     public boolean estResponsable(Personne personne) {
-        return personne != null && responsable.equals(personne);
+        if (personne == null) {
+            return false;
+        }
+        if (responsable == personne) {
+            return true;
+        }
+        Integer idResponsable = responsable.getId();
+        return idResponsable != null && idResponsable.equals(personne.getId());
     }
 
     // ---------- État ----------
