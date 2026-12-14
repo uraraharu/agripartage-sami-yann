@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Java 21 imposé par le pom.xml ; le cache Maven évite de retélécharger
       # toutes les dépendances à chaque exécution (erreurs 429 de Maven Central).
