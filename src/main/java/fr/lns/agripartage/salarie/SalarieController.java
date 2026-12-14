@@ -55,4 +55,28 @@ public class SalarieController {
     public void supprimer(@PathVariable String matricule) {
         service.supprimer(matricule);
     }
+
+    @GetMapping("/{matricule}/taux")
+    public List<TauxHoraireDTO> listerTauxHoraires(@PathVariable String matricule) {
+        return service.listerTauxHoraires(matricule).stream().map(TauxHoraireDTO::depuis).toList();
+    }
+
+    @GetMapping("/{matricule}/taux/{annee}")
+    public TauxHoraireDTO trouverTauxHoraire(@PathVariable String matricule, @PathVariable int annee) {
+        return TauxHoraireDTO.depuis(service.trouverTauxHoraire(matricule, annee));
+    }
+
+    @PostMapping("/{matricule}/taux")
+    public ResponseEntity<TauxHoraireDTO> ajouterTauxHoraire(
+            @PathVariable String matricule, @RequestBody TauxHoraireDTO donnees) {
+        TauxHoraire taux = service.ajouterTauxHoraire(matricule, donnees);
+        return ResponseEntity.created(URI.create(CHEMIN + "/" + matricule + "/taux/" + taux.getAnnee()))
+                .body(TauxHoraireDTO.depuis(taux));
+    }
+
+    @PutMapping("/{matricule}/taux/{annee}")
+    public TauxHoraireDTO modifierTauxHoraire(
+            @PathVariable String matricule, @PathVariable int annee, @RequestBody TauxHoraireDTO donnees) {
+        return TauxHoraireDTO.depuis(service.modifierTauxHoraire(matricule, annee, donnees));
+    }
 }
