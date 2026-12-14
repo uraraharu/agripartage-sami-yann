@@ -68,37 +68,37 @@ En gras : la plus longue chaîne. « Attend l'autre » : c'est le moment d'avanc
 
 | # | Tâche | Responsable | Dépend de | Règles | Issue |
 |---|---|---|---|---|---|
-| A1 | Réparer la CI : `setup-java` 21 + `mvn -B verify` (le workflow `blank.yml` ne configure pas Java 21 alors que le `pom.xml` l'exige, et garde des lignes du modèle d'exemple ; or les checks sont obligatoires sur `main`) | Yann | – | – | à créer |
-| A2 | Mettre à jour `CODEOWNERS` : le motif `src/main/java/**/model/` ne correspond plus à rien depuis le passage à l'organisation par feature | Yann | – | – | à créer |
-| A3 | Feature `personne` : nom, prénom, téléphone, e-mail | Sami | Exploitation ✔ | RG4 | #10 |
-| A4 | Liens Exploitation ↔ Personne : `ajouterMembre` / `retirerMembre`, représentant unique choisi parmi les membres | Sami | A3 | RG4, RG5, RG6 | #29 |
-| A5 | Classe d'association `Tarif` (catégorie × année, prix > 0) + `Categorie.tarifPour(annee)` | Yann | Categorie ✔ | RG16 à RG19 | à créer |
-| A6 | Classe d'association `TauxHoraire` (salarié × année, taux > 0) + `Salarie.tauxPour(annee)` | Sami | Salarie ✔ | RG36 | à créer |
+| A1 | Réparer la CI : `setup-java` 21 + `mvn -B verify` (le workflow `blank.yml` ne configure pas Java 21 alors que le `pom.xml` l'exige, et garde des lignes du modèle d'exemple ; or les checks sont obligatoires sur `main`) | Yann | – | – | #38 |
+| A2 | Mettre à jour `CODEOWNERS` : le motif `src/main/java/**/model/` ne correspond plus à rien depuis le passage à l'organisation par feature | Yann | – | – | #39 |
+| A3 | Feature `personne` : nom, prénom, téléphone, e-mail | Sami | Exploitation ✔ | RG4 | #40 |
+| A4 | Liens Exploitation ↔ Personne : `ajouterMembre` / `retirerMembre`, représentant unique choisi parmi les membres | Sami | A3 | RG4, RG5, RG6 | #41 |
+| A5 | Classe d'association `Tarif` (catégorie × année, prix > 0) + `Categorie.tarifPour(annee)` | Yann | Categorie ✔ | RG16 à RG19 | #42 |
+| A6 | Classe d'association `TauxHoraire` (salarié × année, taux > 0) + `Salarie.tauxPour(annee)` | Sami | Salarie ✔ | RG36 | #43 |
 
 ### Phase B – Matériel et pièces
 
 | # | Tâche | Responsable | Dépend de | Règles | Issue |
 |---|---|---|---|---|---|
-| B1 | `Materiel` abstraite (`JOINED`), `EtatMateriel`, numéro d'inventaire XXX-NN, lien catégorie | Yann | Categorie ✔ | RG7, RG8, RG9, RG12, RG13 | #12 |
-| B2 | `Automoteur` : puissance, compteur qui ne fait qu'augmenter, immatriculation unique si renseignée | Yann | B1 | RG10, RG15 | #13 |
-| B3 | `OutilAttele` : largeur de travail, puissance minimale | Yann | B1 | RG11 | #14 |
-| B4 | Liens Matériel → responsable (Personne) et Catégorie → Tarif | Yann | A3, A5, B1 | RG14 | #30 |
-| B5 | Feature `piece` : référence, libellé, prix, stock ≥ 0 | Sami | – | RG44 | #19 |
+| B1 | `Materiel` abstraite (`JOINED`), `EtatMateriel`, numéro d'inventaire XXX-NN, lien catégorie | Yann | Categorie ✔ | RG7, RG8, RG9, RG12, RG13 | #44 |
+| B2 | `Automoteur` : puissance, compteur qui ne fait qu'augmenter, immatriculation unique si renseignée | Yann | B1 | RG10, RG15 | #45 |
+| B3 | `OutilAttele` : largeur de travail, puissance minimale | Yann | B1 | RG11 | #46 |
+| B4 | Liens Matériel → responsable (Personne) et Catégorie → Tarif | Yann | A3, A5, B1 | RG14 | #47 |
+| B5 | Feature `piece` : référence, libellé, prix, stock ≥ 0 | Sami | – | RG44 | #48 |
 
 ### Phase C – Usages du matériel
 
 | # | Tâche | Responsable | Dépend de | Règles | Issue |
 |---|---|---|---|---|---|
-| C1 | Feature `reservation` : `EtatReservation`, constructeur (fin > début), `chevauche`, `confirmer` (par le responsable, matériel disponible, sans chevauchement confirmé), `annuler`, lien bidirectionnel Matériel ↔ Réservation | Sami | A3, B1, B4 | RG20 à RG26 | #15 |
-| C2 | Feature `bondetravail` : quantité > 0, compteurs d'automoteur, chauffeur (chauffeur-mécanicien, heures ≤ heures moteur), réservation facultative cohérente, `montantHT()` avec le tarif et le taux **de l'année du bon** | Yann | A5, A6, B2, C1 | RG27 à RG35, RG37 | #16 |
+| C1 | Feature `reservation` : `EtatReservation`, constructeur (fin > début), `chevauche`, `confirmer` (par le responsable, matériel disponible, sans chevauchement confirmé), `annuler`, lien bidirectionnel Matériel ↔ Réservation | Sami | A3, B1, B4 | RG20 à RG26 | #49 |
+| C2 | Feature `bondetravail` : quantité > 0, compteurs d'automoteur, chauffeur (chauffeur-mécanicien, heures ≤ heures moteur), réservation facultative cohérente, `montantHT()` avec le tarif et le taux **de l'année du bon** | Yann | A5, A6, B2, C1 | RG27 à RG35, RG37 | #50 |
 
 ### Phase D – Atelier et facturation
 
 | # | Tâche | Responsable | Dépend de | Règles | Issue |
 |---|---|---|---|---|---|
-| D1 | Feature `intervention` : `TypeIntervention`, un matériel et un salarié, casse ⇒ bon + franchise obligatoires | Sami | B1, C2 | RG38 à RG41 | #18 |
-| D2 | Classe d'association `UtilisationPiece` : quantité > 0, prix figé, baisse du stock ; `coutPieces()` et `Materiel.coutEntretien(annee)` | Sami | B5, D1 | RG42 à RG44 | à créer |
-| D3 | Feature `facture` : numéro AAAA-NNNN, `StatutFacture`, `ajouterBon` (non facturé, même exploitation, même mois), franchises, `totalHT()` / `totalTTC()`, échéance à 30 jours, retard, paiement | Yann | C2, D1 | RG45 à RG52 | #20 |
+| D1 | Feature `intervention` : `TypeIntervention`, un matériel et un salarié, casse ⇒ bon + franchise obligatoires | Sami | B1, C2 | RG38 à RG41 | #51 |
+| D2 | Classe d'association `UtilisationPiece` : quantité > 0, prix figé, baisse du stock ; `coutPieces()` et `Materiel.coutEntretien(annee)` | Sami | B5, D1 | RG42 à RG44 | #52 |
+| D3 | Feature `facture` : numéro AAAA-NNNN, `StatutFacture`, `ajouterBon` (non facturé, même exploitation, même mois), franchises, `totalHT()` / `totalTTC()`, échéance à 30 jours, retard, paiement | Yann | C2, D1 | RG45 à RG52 | #53 |
 
 ### Phase E – Intégration et finitions (à deux)
 
@@ -172,6 +172,17 @@ Rôles tirés du sujet : adhérent, responsable de matériel, trésorière, méc
 | Lot 4 | 2,5 | 2,5 |
 | **Total** | **20 sur 41 (49 %)** | **21 sur 41 (51 %)** |
 
-## 6. Issues GitHub à créer plus tard
+## 6. Issues GitHub
 
-Le tableau Kanban ne contient pas encore : la réparation de la CI (A1), CODEOWNERS (A2), `Tarif` (A5), `TauxHoraire` (A6), `UtilisationPiece` (D2), la phase E et toutes les tâches des lots 2 à 4.
+Une issue par tâche, assignée à son responsable (les tâches « à deux » aux deux) et rangée en Todo dans le Kanban. Les anciennes issues (#10 à #30) sont fermées et retirées du tableau.
+
+| Tâches | Issues |
+|---|---|
+| A1 à A6 | #38 à #43 |
+| B1 à B5 | #44 à #48 |
+| C1, C2 | #49, #50 |
+| D1 à D3 | #51 à #53 |
+| E1 à E6 | #54 à #59 |
+| W1 à W10 | #60 à #69 |
+| S1 à S4 | #70 à #73 |
+| P1 à P5 | #74 à #78 |
