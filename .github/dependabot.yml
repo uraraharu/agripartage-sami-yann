@@ -4,6 +4,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Une version majeure de Spring Boot (ex. 3 -> 4) casse la compilation des tests :
+    # la migration se fera à la main, pas par une PR automatique.
+    ignore:
+      - dependency-name: "org.springframework.boot:*"
+        update-types: [ "version-update:semver-major" ]
 
   - package-ecosystem: "github-actions"
     directory: "/"
