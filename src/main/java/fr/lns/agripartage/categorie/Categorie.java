@@ -1,5 +1,6 @@
 package fr.lns.agripartage.categorie;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,7 +8,13 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * Catégorie de matériel : regroupe des matériels facturés de la même façon (RG8, RG16, RG17).
@@ -29,6 +36,10 @@ public class Categorie {
     @Enumerated(EnumType.STRING)
     @Column(name = "unite_facturation", length = 10, nullable = false, updatable = false)
     private UniteFacturation uniteFacturation;
+
+    /** RG18 / RG19 : un tarif par année, les anciens tarifs sont conservés. */
+    @OneToMany(mappedBy = "categorie", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Tarif> tarifs = new ArrayList<>();
 
     /** Constructeur réservé à JPA. */
     protected Categorie() {
@@ -67,6 +78,46 @@ public class Categorie {
     /** RG17 : une seule unité, fixée à la création (les quantités des bons sont exprimées dans cette unité). */
     public UniteFacturation getUniteFacturation() {
         return uniteFacturation;
+    }
+
+    // ---------- Tarifs ----------
+
+    /** Tarifs de la catégorie, du plus ancien au plus récent (liste non modifiable). */
+    public List<Tarif> getTarifs() {
+        return tarifs.stream().sorted(Comparator.comparingInt(Tarif::getAnnee)).toList();
+    }
+
+    /**
+     * Enregistre le tarif voté en AG pour une année (RG18) et maintient l'association des deux côtés.
+     *
+     * @throws IllegalArgumentException si l'année ou le prix est invalide
+     * @throws IllegalStateException    si la catégorie a déjà un tarif pour cette année
+     */
+    public Tarif ajouterTarif(int annee, BigDecimal prixUnitaire) {
+        if (chercherTarif(annee) != null) {
+            throw new IllegalStateException(
+                    "La catégorie « " + libelle + " » a déjà un tarif pour l'année " + annee + " (RG18)");
+        }
+        Tarif tarif = new Tarif(this, annee, prixUnitaire);
+        tarifs.add(tarif);
+        return tarif;
+    }
+
+    /**
+     * Tarif à appliquer pour une année, par exemple celle d'un bon de travail (RG19).
+     *
+     * @throws IllegalStateException si aucun tarif n'a été voté pour cette année
+     */
+    public Tarif tarifPour(int annee) {
+        Tarif tarif = chercherTarif(annee);
+        if (tarif == null) {
+            throw new IllegalStateException("Aucun tarif pour la catégorie « " + libelle + " » en " + annee);
+        }
+        return tarif;
+    }
+
+    private Tarif chercherTarif(int annee) {
+        return tarifs.stream().filter(tarif -> tarif.getAnnee() == annee).findFirst().orElse(null);
     }
 
     // ---------- Identité ----------
