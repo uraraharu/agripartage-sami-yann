@@ -1,40 +1,33 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
 
-# Controls when the workflow will run
+# Compile et teste le projet à chaque push et pull request vers main.
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-permissions: 
+permissions:
   contents: read
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
+  # Garder le nom « build » : c'est le nom du check affiché sur les pull requests.
   build:
-    # The type of runner that the job will run on
     runs-on: ubuntu-latest
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - name: Récupérer le code
+        uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      # Java 21 imposé par le pom.xml ; le cache Maven évite de retélécharger
+      # toutes les dépendances à chaque exécution (erreurs 429 de Maven Central).
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
 
-      # Runs a set of commands using the runners shell
-      - name: Build and verify with Maven
-        run: mvn -B verify
-        
-          echo Add other actions to build,
-          echo test, and deploy your project.
+      - name: Compiler et tester
+        run: mvn -B -ntp verify
