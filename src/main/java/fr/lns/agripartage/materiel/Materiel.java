@@ -1,6 +1,7 @@
 package fr.lns.agripartage.materiel;
 
 import fr.lns.agripartage.categorie.Categorie;
+import fr.lns.agripartage.personne.Personne;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
 import jakarta.persistence.Entity;
@@ -69,6 +70,14 @@ public abstract class Materiel {
     @JoinColumn(name = "id_categorie", nullable = false)
     private Categorie categorie;
 
+    /**
+     * RG14 : un seul responsable par matériel (une personne adhérente) ; une personne peut être responsable
+     * de 0 à n matériels. Association unidirectionnelle : la personne n'a pas besoin de lister ses matériels.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_personne", nullable = false)
+    private Personne responsable;
+
     /** Constructeur réservé à JPA. */
     protected Materiel() {
     }
@@ -76,15 +85,18 @@ public abstract class Materiel {
     /**
      * Crée un matériel disponible (RG12).
      *
-     * @throws IllegalArgumentException si le numéro d'inventaire, la désignation ou la catégorie est invalide
+     * @throws IllegalArgumentException si le numéro d'inventaire, la désignation, la catégorie ou le responsable
+     *                                  est invalide
      */
-    protected Materiel(String numInventaire, String designation, Categorie categorie) {
+    protected Materiel(String numInventaire, String designation, Categorie categorie, Personne responsable) {
         String numero = validerNumInventaire(numInventaire);
         String libelle = texteObligatoire(designation, "La désignation du matériel", LONGUEUR_MAX_DESIGNATION);
         Categorie categorieValidee = validerCategorie(categorie);
+        Personne responsableValide = validerResponsable(responsable);
         this.numInventaire = numero;
         this.designation = libelle;
         this.categorie = categorieValidee;
+        this.responsable = responsableValide;
         this.etat = EtatMateriel.DISPONIBLE;
     }
 
@@ -104,6 +116,17 @@ public abstract class Materiel {
             throw new IllegalArgumentException("La catégorie du matériel est obligatoire");
         }
         return categorie;
+    }
+
+    private static Personne validerResponsable(Personne responsable) {
+        if (responsable == null) {
+            throw new IllegalArgumentException("Le responsable du matériel est obligatoire (RG14)");
+        }
+        if (responsable.getExploitation() == null) {
+            throw new IllegalArgumentException(
+                    "Le responsable du matériel doit être une personne adhérente, rattachée à une exploitation (RG14)");
+        }
+        return responsable;
     }
 
     private static String texteObligatoire(String texte, String libelleChamp, int longueurMax) {
@@ -203,6 +226,22 @@ public abstract class Materiel {
     /** RG8 : change la catégorie du matériel (une seule catégorie à la fois). */
     public void setCategorie(Categorie categorie) {
         this.categorie = validerCategorie(categorie);
+    }
+
+    // ---------- Responsable (RG14) ----------
+
+    public Personne getResponsable() {
+        return responsable;
+    }
+
+    /** Confie le matériel à un autre responsable (un seul à la fois). */
+    public void setResponsable(Personne responsable) {
+        this.responsable = validerResponsable(responsable);
+    }
+
+    /** RG24 : vrai si la personne est le responsable du matériel, seul habilité à confirmer ses réservations. */
+    public boolean estResponsable(Personne personne) {
+        return personne != null && responsable.equals(personne);
     }
 
     // ---------- État ----------
