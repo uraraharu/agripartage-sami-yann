@@ -2,6 +2,9 @@ package fr.lns.agripartage.materiel;
 
 import fr.lns.agripartage.categorie.Categorie;
 import fr.lns.agripartage.categorie.UniteFacturation;
+import fr.lns.agripartage.exploitation.Exploitation;
+import fr.lns.agripartage.exploitation.FormeJuridique;
+import fr.lns.agripartage.personne.Personne;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,8 +26,8 @@ class MaterielTest {
 
     /** Matériel concret réservé aux tests : Materiel est abstraite (RG9). */
     private static final class MaterielDeTest extends Materiel {
-        MaterielDeTest(String numInventaire, String designation, Categorie categorie) {
-            super(numInventaire, designation, categorie);
+        MaterielDeTest(String numInventaire, String designation, Categorie categorie, Personne responsable) {
+            super(numInventaire, designation, categorie, responsable);
         }
     }
 
@@ -32,8 +35,17 @@ class MaterielTest {
         return new Categorie("Moissonneuse-batteuse", UniteFacturation.HECTARE);
     }
 
+    private static Exploitation exploitation() {
+        return new Exploitation("81234567800019", "GAEC des Trois Chênes", FormeJuridique.GAEC,
+                LocalDate.of(2010, 1, 15), 10);
+    }
+
+    private static Personne responsable() {
+        return new Personne("Peyrat", "Jean", exploitation());
+    }
+
     private static Materiel materielValide() {
-        return new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, categorie());
+        return new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, categorie(), responsable());
     }
 
     @Nested
@@ -44,12 +56,14 @@ class MaterielTest {
         @DisplayName("un matériel valide conserve ses données et est disponible (RG12)")
         void creation_donneesValides_attributsRenseignes() {
             Categorie categorie = categorie();
+            Personne responsable = responsable();
 
-            Materiel materiel = new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, categorie);
+            Materiel materiel = new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, categorie, responsable);
 
             assertThat(materiel.getNumInventaire()).isEqualTo(NUM_INVENTAIRE);
             assertThat(materiel.getDesignation()).isEqualTo(DESIGNATION);
             assertThat(materiel.getCategorie()).isSameAs(categorie);
+            assertThat(materiel.getResponsable()).isSameAs(responsable);
             assertThat(materiel.getEtat()).isEqualTo(EtatMateriel.DISPONIBLE);
             assertThat(materiel.getMarque()).isNull();
             assertThat(materiel.getModele()).isNull();
@@ -60,9 +74,86 @@ class MaterielTest {
         @Test
         @DisplayName("une catégorie absente est refusée (RG8)")
         void creation_categorieNulle_leveException() {
-            assertThatThrownBy(() -> new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, null))
+            assertThatThrownBy(() -> new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, null, responsable()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La catégorie du matériel est obligatoire");
+        }
+
+        @Test
+        @DisplayName("un responsable absent est refusé (RG14)")
+        void creation_responsableNul_leveException() {
+            assertThatThrownBy(() -> new MaterielDeTest(NUM_INVENTAIRE, DESIGNATION, categorie(), null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le responsable du matériel est obligatoire (RG14)");
+        }
+    }
+
+    @Nested
+    @DisplayName("Responsable (RG14)")
+    class Responsable {
+
+        @Test
+        @DisplayName("le responsable peut être remplacé, et seul le nouveau est responsable")
+        void setResponsable_valide_remplace() {
+            Materiel materiel = materielValide();
+            Personne ancien = materiel.getResponsable();
+            Personne nouveau = new Personne("Peyrat", "Anne", exploitation());
+
+            materiel.setResponsable(nouveau);
+
+            assertThat(materiel.getResponsable()).isSameAs(nouveau);
+            assertThat(materiel.estResponsable(nouveau)).isTrue();
+            assertThat(materiel.estResponsable(ancien)).isFalse();
+        }
+
+        @Test
+        @DisplayName("un responsable nul est refusé et laisse le responsable inchangé")
+        void setResponsable_nul_leveException() {
+            Materiel materiel = materielValide();
+            Personne avant = materiel.getResponsable();
+
+            assertThatThrownBy(() -> materiel.setResponsable(null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le responsable du matériel est obligatoire (RG14)");
+            assertThat(materiel.getResponsable()).isSameAs(avant);
+        }
+
+        @Test
+        @DisplayName("une personne détachée de son exploitation ne peut pas être responsable")
+        void setResponsable_personneSansExploitation_leveException() {
+            Materiel materiel = materielValide();
+            Personne avant = materiel.getResponsable();
+            Exploitation exploitation = exploitation();
+            Personne ancienMembre = new Personne("Mazaud", "Paul", exploitation);
+            exploitation.retirerMembre(ancienMembre);
+
+            assertThatThrownBy(() -> materiel.setResponsable(ancienMembre))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le responsable du matériel doit être une personne adhérente, "
+                            + "rattachée à une exploitation (RG14)");
+            assertThat(materiel.getResponsable()).isSameAs(avant);
+        }
+
+        @Test
+        @DisplayName("une autre personne ou null n'est pas responsable")
+        void estResponsable_autrePersonneOuNull_faux() {
+            Materiel materiel = materielValide();
+
+            assertThat(materiel.estResponsable(materiel.getResponsable())).isTrue();
+            assertThat(materiel.estResponsable(responsable())).isFalse();
+            assertThat(materiel.estResponsable(null)).isFalse();
+        }
+
+        @Test
+        @DisplayName("une même personne peut être responsable de plusieurs matériels (0 à n)")
+        void responsable_plusieursMateriels_accepte() {
+            Personne responsable = responsable();
+
+            Materiel moissonneuse = new MaterielDeTest("MOI-01", DESIGNATION, categorie(), responsable);
+            Materiel tracteur = new MaterielDeTest("TRA-01", "Tracteur", categorie(), responsable);
+
+            assertThat(moissonneuse.estResponsable(responsable)).isTrue();
+            assertThat(tracteur.estResponsable(responsable)).isTrue();
         }
     }
 
@@ -74,7 +165,9 @@ class MaterielTest {
         @ValueSource(strings = {"MOI-01", "TRA-99", "ABC-00"})
         @DisplayName("un numéro au format XXX-NN est accepté")
         void creation_formatValide_accepte(String numero) {
-            assertThat(new MaterielDeTest(numero, DESIGNATION, categorie()).getNumInventaire()).isEqualTo(numero);
+            Materiel materiel = new MaterielDeTest(numero, DESIGNATION, categorie(), responsable());
+
+            assertThat(materiel.getNumInventaire()).isEqualTo(numero);
         }
 
         @ParameterizedTest(name = "numéro refusé : \"{0}\"")
@@ -83,7 +176,7 @@ class MaterielTest {
                 "123-45", "MOI-AB"})
         @DisplayName("un numéro hors format est refusé")
         void creation_formatInvalide_leveException(String numero) {
-            assertThatThrownBy(() -> new MaterielDeTest(numero, DESIGNATION, categorie()))
+            assertThatThrownBy(() -> new MaterielDeTest(numero, DESIGNATION, categorie(), responsable()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Le numéro d'inventaire doit respecter le format XXX-NN (ex. MOI-01) : " + numero);
         }
@@ -98,7 +191,7 @@ class MaterielTest {
         @ValueSource(strings = {"   ", "\t"})
         @DisplayName("une désignation absente ou blanche est refusée")
         void creation_designationAbsente_leveException(String designation) {
-            assertThatThrownBy(() -> new MaterielDeTest(NUM_INVENTAIRE, designation, categorie()))
+            assertThatThrownBy(() -> new MaterielDeTest(NUM_INVENTAIRE, designation, categorie(), responsable()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("La désignation du matériel est obligatoire");
         }
@@ -106,7 +199,7 @@ class MaterielTest {
         @Test
         @DisplayName("les espaces autour de la désignation sont retirés")
         void creation_designationAvecEspaces_estNettoyee() {
-            Materiel materiel = new MaterielDeTest(NUM_INVENTAIRE, "  Moissonneuse  ", categorie());
+            Materiel materiel = new MaterielDeTest(NUM_INVENTAIRE, "  Moissonneuse  ", categorie(), responsable());
 
             assertThat(materiel.getDesignation()).isEqualTo("Moissonneuse");
         }
@@ -346,8 +439,8 @@ class MaterielTest {
         @Test
         @DisplayName("deux matériels de même numéro d'inventaire sont égaux")
         void equals_memeNumero_egaux() {
-            Materiel a = new MaterielDeTest(NUM_INVENTAIRE, "Moissonneuse", categorie());
-            Materiel b = new MaterielDeTest(NUM_INVENTAIRE, "Autre désignation", categorie());
+            Materiel a = new MaterielDeTest(NUM_INVENTAIRE, "Moissonneuse", categorie(), responsable());
+            Materiel b = new MaterielDeTest(NUM_INVENTAIRE, "Autre désignation", categorie(), responsable());
 
             assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
         }
@@ -356,7 +449,7 @@ class MaterielTest {
         @DisplayName("deux numéros différents donnent deux matériels différents")
         void equals_numerosDifferents_differents() {
             Materiel a = materielValide();
-            Materiel b = new MaterielDeTest("TRA-01", DESIGNATION, categorie());
+            Materiel b = new MaterielDeTest("TRA-01", DESIGNATION, categorie(), responsable());
 
             assertThat(a).isNotEqualTo(b).isNotEqualTo(null).isNotEqualTo("MOI-01");
         }
