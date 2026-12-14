@@ -118,6 +118,16 @@ class PersonneControllerTest {
     }
 
     @Test
+    @DisplayName("PUT /api/personnes/{id}/representant désigne le représentant et renvoie 200")
+    void designerRepresentant_renvoie200() throws Exception {
+        when(service.designerRepresentant(1)).thenReturn(jean());
+
+        mvc.perform(put("/api/personnes/1/representant"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estRepresentant").value(true));
+    }
+
+    @Test
     @DisplayName("DELETE d'une personne encore référencée renvoie 409 sans détail SQL")
     void supprimer_referencee_renvoie409() throws Exception {
         doThrow(new DataIntegrityViolationException("FK_MATERIEL_PERSONNE violated")).when(service).supprimer(1);

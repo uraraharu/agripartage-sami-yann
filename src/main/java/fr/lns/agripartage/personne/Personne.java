@@ -134,6 +134,13 @@ public class Personne {
     }
 
     public void setEstRepresentant(boolean estRepresentant) {
+        if (estRepresentant && this.exploitation != null) {
+            Personne actuel = this.exploitation.getRepresentant();
+            if (actuel != null && actuel != this && !actuel.equals(this)) {
+                throw new IllegalStateException(
+                        "L'exploitation " + this.exploitation.getSiret() + " a déjà un représentant (RG5)");
+            }
+        }
         this.estRepresentant = estRepresentant;
     }
 
@@ -145,7 +152,38 @@ public class Personne {
         if (exploitation == null) {
             throw new IllegalArgumentException("L'exploitation est obligatoire");
         }
-        this.exploitation = exploitation;
+        if (this.exploitation == exploitation) {
+            if (!exploitation.getMembres().contains(this)) {
+                exploitation.ajouterMembre(this);
+            }
+            return;
+        }
+        if (this.exploitation != null && !this.exploitation.equals(exploitation)) {
+            if (this.estRepresentant) {
+                throw new IllegalStateException(
+                        "Impossible de retirer le représentant de l'exploitation ; désignez d'abord un autre représentant (RG5)");
+            }
+            Exploitation ancienne = this.exploitation;
+            this.exploitation = exploitation;
+            if (ancienne.getMembres().contains(this)) {
+                ancienne.retirerMembre(this);
+            }
+        } else {
+            this.exploitation = exploitation;
+        }
+        exploitation.ajouterMembre(this);
+    }
+
+    /** Détache la personne après son retrait d'une exploitation. */
+    public void detacherExploitation() {
+        if (this.exploitation == null) {
+            return;
+        }
+        if (this.exploitation.getMembres().contains(this)) {
+            this.exploitation.retirerMembre(this);
+            return;
+        }
+        this.exploitation = null;
     }
 
     // ---------- Validation ----------

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
 import java.time.LocalDate;
 
@@ -21,6 +22,9 @@ class PersonneRepositoryTest {
 
     @Autowired
     private ExploitationRepository exploitationRepository;
+
+    @Autowired
+    private TestEntityManager entityManager;
 
     private Exploitation gaec;
     private Exploitation earl;
@@ -87,5 +91,22 @@ class PersonneRepositoryTest {
         assertThat(personneRepository.findByExploitationSiretOrderByNomAscPrenomAsc(gaec.getSiret()))
                 .extracting(Personne::getPrenom)
                 .containsExactly("Alain", "Jean");
+    }
+
+    @Test
+    @DisplayName("la relation bidirectionnelle Exploitation <-> Personne est rechargée depuis la base")
+    void exploitation_membresEtRepresentant_persistes() {
+        Personne jean = new Personne("Peyrat", "Jean", gaec);
+        Personne alain = new Personne("Peyrat", "Alain", gaec);
+        gaec.designerRepresentant(jean);
+        personneRepository.save(jean);
+        personneRepository.save(alain);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Exploitation rechargee = exploitationRepository.findById(gaec.getSiret()).orElseThrow();
+        assertThat(rechargee.getMembres()).extracting(Personne::getPrenom).containsExactlyInAnyOrder("Jean", "Alain");
+        assertThat(rechargee.getRepresentant().getPrenom()).isEqualTo("Jean");
     }
 }

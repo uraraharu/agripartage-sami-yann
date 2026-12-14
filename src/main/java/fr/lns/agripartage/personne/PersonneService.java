@@ -61,9 +61,20 @@ public class PersonneService {
         Exploitation exploitation = chargerExploitation(donnees.siretExploitation());
         personne.setNom(donnees.nom());
         personne.setPrenom(donnees.prenom());
+        if (!donnees.estRepresentant()) {
+            personne.setEstRepresentant(false);
+        }
         personne.setExploitation(exploitation);
         appliquerChampsOptionnels(personne, donnees);
         verifierUnicites(personne, id);
+        return personne;
+    }
+
+    /** RG5 : désigne la personne comme unique représentante de son exploitation (remplace l'éventuel précédent). */
+    @Transactional
+    public Personne designerRepresentant(Integer id) {
+        Personne personne = trouver(id);
+        personne.getExploitation().designerRepresentant(personne);
         return personne;
     }
 
