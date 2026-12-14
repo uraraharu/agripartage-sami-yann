@@ -213,6 +213,22 @@ class PersonneServiceTest {
         }
 
         @Test
+        @DisplayName("designerRepresentant remplace l'ancien représentant de l'exploitation (RG5)")
+        void designerRepresentant_changeRepresentant() {
+            Exploitation gaec = gaec();
+            Personne jean = new Personne("Peyrat", "Jean", gaec);
+            jean.setEstRepresentant(true);
+            Personne alain = new Personne("Peyrat", "Alain", gaec);
+            when(repository.findById(2)).thenReturn(Optional.of(alain));
+
+            Personne resultat = service.designerRepresentant(2);
+
+            assertThat(resultat.isEstRepresentant()).isTrue();
+            assertThat(jean.isEstRepresentant()).isFalse();
+            assertThat(gaec.getRepresentant()).isEqualTo(alain);
+        }
+
+        @Test
         @DisplayName("supprimer supprime la personne trouvée")
         void supprimer_idExistant_supprime() {
             Personne personne = jean();

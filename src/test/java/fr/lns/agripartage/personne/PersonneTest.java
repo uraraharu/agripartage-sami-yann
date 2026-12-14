@@ -277,6 +277,37 @@ class PersonneTest {
             personne.setEstRepresentant(false);
             assertThat(personne.isEstRepresentant()).isFalse();
         }
+
+        @Test
+        @DisplayName("désigner une deuxième personne représentante via setEstRepresentant est refusé (RG5)")
+        void setEstRepresentant_secondRepresentantMemeExploitation_leveException() {
+            Exploitation gaec = exploitationValide();
+            Personne jean = new Personne("Peyrat", "Jean", gaec);
+            Personne alain = new Personne("Peyrat", "Alain", gaec);
+            jean.setEstRepresentant(true);
+
+            assertThatThrownBy(() -> alain.setEstRepresentant(true))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("L'exploitation 81234567800019 a déjà un représentant (RG5)");
+            assertThat(alain.isEstRepresentant()).isFalse();
+            assertThat(gaec.getRepresentant()).isEqualTo(jean);
+        }
+
+        @Test
+        @DisplayName("changer l'exploitation du représentant actuel est refusé (RG5)")
+        void setExploitation_representantActuel_leveException() {
+            Exploitation gaec = exploitationValide();
+            Exploitation autre = new Exploitation("12345678900011", "EARL du Moulin",
+                    FormeJuridique.EARL, LocalDate.of(2022, 1, 10), 2);
+            Personne jean = new Personne("Peyrat", "Jean", gaec);
+            jean.setEstRepresentant(true);
+
+            assertThatThrownBy(() -> jean.setExploitation(autre))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Impossible de retirer le représentant de l'exploitation ; désignez d'abord un autre représentant (RG5)");
+            assertThat(jean.getExploitation()).isEqualTo(gaec);
+            assertThat(autre.getMembres()).isEmpty();
+        }
     }
 
     @Nested

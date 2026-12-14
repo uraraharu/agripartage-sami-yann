@@ -54,6 +54,11 @@ public class PersonneController {
         return PersonneDTO.depuis(service.modifier(id, donnees));
     }
 
+    @PutMapping("/{id}/representant")
+    public PersonneDTO designerRepresentant(@PathVariable Integer id) {
+        return PersonneDTO.depuis(service.designerRepresentant(id));
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimer(@PathVariable Integer id) {
