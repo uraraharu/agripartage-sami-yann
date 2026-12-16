@@ -109,6 +109,12 @@ public class Automoteur extends Materiel {
         this.immatriculation = valeur;
     }
 
+    /** Un automoteur a un compteur horaire, relevé au départ et au retour sur chaque bon de travail (RG30). */
+    @Override
+    public boolean estAutomoteur() {
+        return true;
+    }
+
     // ---------- Compteur horaire (RG15) ----------
 
     /** Compteur horaire actuel, en heures (dernier compteur de retour saisi). */

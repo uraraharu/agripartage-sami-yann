@@ -1,5 +1,6 @@
 package fr.lns.agripartage.reservation;
 
+import fr.lns.agripartage.bontravail.BonTravail;
 import fr.lns.agripartage.categorie.Categorie;
 import fr.lns.agripartage.categorie.UniteFacturation;
 import fr.lns.agripartage.exploitation.Exploitation;
@@ -296,6 +297,45 @@ class ReservationTest {
             assertThatThrownBy(reservation::annuler)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("La réservation R-0387 est déjà annulée");
+        }
+
+        @Test
+        @DisplayName("une réservation ayant donné lieu à un bon ne peut plus être annulée (RG26)")
+        void annuler_avecBon_leveException() {
+            Reservation reservation = reservationValide();
+            reservation.confirmer(responsable);
+            BonTravail bon = new BonTravail("0412", moissonneuse, demandeur, FIN.toLocalDate(),
+                    new BigDecimal("18.5"), new BigDecimal("2314.5"), new BigDecimal("2323.0"));
+            bon.rattacherReservation(reservation);
+
+            assertThatThrownBy(reservation::annuler)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("La réservation R-0387 a donné lieu à un bon de travail : elle ne peut plus être"
+                            + " annulée (RG26)");
+            assertThat(reservation.getStatut()).isEqualTo(EtatReservation.CONFIRMEE);
+        }
+
+        @Test
+        @DisplayName("les bons d'une réservation ne sont pas modifiables de l'extérieur et restent cohérents")
+        void bons_listeNonModifiableEtLienControle() {
+            Reservation reservation = reservationValide();
+            reservation.confirmer(responsable);
+            BonTravail bon = new BonTravail("0412", moissonneuse, demandeur, FIN.toLocalDate(),
+                    new BigDecimal("18.5"), new BigDecimal("2314.5"), new BigDecimal("2323.0"));
+
+            assertThatThrownBy(() -> reservation.ajouterBon(bon))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le bon 0412 n'est pas rattaché à cette réservation");
+            bon.rattacherReservation(reservation);
+            reservation.ajouterBon(bon);
+            assertThat(reservation.getBons()).containsExactly(bon);
+            assertThatThrownBy(() -> reservation.getBons().clear())
+                    .isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> reservation.retirerBon(bon))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le bon 0412 est encore rattaché à cette réservation");
+            assertThatThrownBy(() -> reservation.ajouterBon(null))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
