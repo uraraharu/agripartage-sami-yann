@@ -9,8 +9,9 @@ import fr.lns.agripartage.exploitation.Exploitation;
 import fr.lns.agripartage.exploitation.FormeJuridique;
 import fr.lns.agripartage.materiel.Automoteur;
 import fr.lns.agripartage.materiel.MaterielRepository;
-import fr.lns.agripartage.materiel.OutilAttele;
 import fr.lns.agripartage.personne.Personne;
+import fr.lns.agripartage.piece.Piece;
+import fr.lns.agripartage.piece.PieceService;
 import fr.lns.agripartage.salarie.Poste;
 import fr.lns.agripartage.salarie.Salarie;
 import fr.lns.agripartage.salarie.SalarieService;
@@ -52,6 +53,9 @@ class InterventionServiceTest {
 
     @Mock
     private BonTravailService bonTravailService;
+
+    @Mock
+    private PieceService pieceService;
 
     @InjectMocks
     private InterventionService service;
@@ -135,7 +139,7 @@ class InterventionServiceTest {
             InterventionDTO dto = new InterventionDTO(
                     NUM_FICHE, DATE_INTERVENTION, TypeIntervention.REPARATION_CASSE,
                     new BigDecimal("3.5"), "Courroie batteur", "MOI-01", "S03",
-                    "0412", new BigDecimal("150.00"), null);
+                    "0412", new BigDecimal("150.00"), null, null, null);
 
             when(materielRepository.findById("MOI-01")).thenReturn(Optional.of(moi));
             when(salarieService.trouver("S03")).thenReturn(kevin);
@@ -159,7 +163,7 @@ class InterventionServiceTest {
             Salarie kevin = mecanicien();
             InterventionDTO dto = new InterventionDTO(
                     NUM_FICHE, DATE_INTERVENTION, TypeIntervention.ENTRETIEN_PREVENTIF,
-                    new BigDecimal("2.0"), null, "MOI-01", "S03", null, null, null);
+                    new BigDecimal("2.0"), null, "MOI-01", "S03", null, null, null, null, null);
 
             when(materielRepository.findById("MOI-01")).thenReturn(Optional.of(moi));
             when(salarieService.trouver("S03")).thenReturn(kevin);
@@ -176,14 +180,14 @@ class InterventionServiceTest {
         void creer_liensAbsentsOuInconnus_leveException() {
             InterventionDTO sansMateriel = new InterventionDTO(
                     NUM_FICHE, DATE_INTERVENTION, TypeIntervention.ENTRETIEN_PREVENTIF,
-                    BigDecimal.ONE, null, " ", "S03", null, null, null);
+                    BigDecimal.ONE, null, " ", "S03", null, null, null, null, null);
             assertThatThrownBy(() -> service.creer(sansMateriel))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Le numéro d'inventaire du matériel est obligatoire (RG38)");
 
             InterventionDTO sansSalarie = new InterventionDTO(
                     NUM_FICHE, DATE_INTERVENTION, TypeIntervention.ENTRETIEN_PREVENTIF,
-                    BigDecimal.ONE, null, "MOI-01", null, null, null, null);
+                    BigDecimal.ONE, null, "MOI-01", null, null, null, null, null, null);
             when(materielRepository.findById("MOI-01")).thenReturn(Optional.of(moissonneuse()));
             assertThatThrownBy(() -> service.creer(sansSalarie))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -209,14 +213,14 @@ class InterventionServiceTest {
             Intervention modifiee = service.modifier(NUM_FICHE, new InterventionDTO(
                     NUM_FICHE, DATE_INTERVENTION, TypeIntervention.REPARATION_CASSE,
                     new BigDecimal("4.0"), "Casse réparée", "MOI-01", "S03",
-                    "0412", new BigDecimal("150.00"), null));
+                    "0412", new BigDecimal("150.00"), null, null, null));
 
             assertThat(modifiee.getType()).isEqualTo(TypeIntervention.REPARATION_CASSE);
             assertThat(modifiee.getDureeHeures()).isEqualByComparingTo("4.00");
 
             assertThatThrownBy(() -> service.modifier(NUM_FICHE, new InterventionDTO(
                     NUM_FICHE, DATE_INTERVENTION, TypeIntervention.ENTRETIEN_PREVENTIF,
-                    BigDecimal.ONE, null, "TRA-01", "S03", null, null, null)))
+                    BigDecimal.ONE, null, "TRA-01", "S03", null, null, null, null, null)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("Le matériel d'une intervention ne peut pas être modifié (RG38)");
         }
@@ -226,23 +230,115 @@ class InterventionServiceTest {
         void modifier_numFicheIncoherent_leveException() {
             assertThatThrownBy(() -> service.modifier(NUM_FICHE, new InterventionDTO(
                     "A-2026-999", DATE_INTERVENTION, TypeIntervention.ENTRETIEN_PREVENTIF,
-                    BigDecimal.ONE, null, "MOI-01", "S03", null, null, null)))
+                    BigDecimal.ONE, null, "MOI-01", "S03", null, null, null, null, null)))
                     .isInstanceOf(IllegalArgumentException.class);
             verify(repository, never()).findAvecDetailsByNumFicheAtelier(any());
         }
 
         @Test
-        @DisplayName("supprimer supprime l'intervention existante ou lève 404")
+        @DisplayName("supprimer restitue le stock des pièces, supprime l'intervention ou lève 404")
         void supprimer_nominaleEtInconnue() {
-            Intervention existante = intervention(moissonneuse(), mecanicien());
+            Automoteur moi = moissonneuse();
+            Intervention existante = intervention(moi, mecanicien());
+            Piece graisse = new Piece("GR-400", "Graisse", new BigDecimal("9.80"), 10);
+            existante.utiliserPiece(graisse, 2);
             when(repository.findAvecDetailsByNumFicheAtelier(NUM_FICHE)).thenReturn(Optional.of(existante));
 
             service.supprimer(NUM_FICHE);
+
+            assertThat(graisse.getQuantiteStock()).isEqualTo(10);
+            assertThat(moi.getInterventions()).isEmpty();
             verify(repository).delete(existante);
 
             when(repository.findAvecDetailsByNumFicheAtelier("A-2026-999")).thenReturn(Optional.empty());
             assertThatThrownBy(() -> service.supprimer("A-2026-999"))
                     .isInstanceOf(RessourceIntrouvableException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("Pièces utilisées (RG42 à RG44)")
+    class PiecesUtilisees {
+
+        @Test
+        @DisplayName("listerPieces et trouverPiece renvoient les pièces de l'intervention")
+        void listerEtTrouverPieces() {
+            Intervention existante = intervention(moissonneuse(), mecanicien());
+            Piece courroie = new Piece("84455012", "Courroie", new BigDecimal("186.40"), 3);
+            UtilisationPiece u = existante.utiliserPiece(courroie, 1);
+            when(repository.findAvecDetailsByNumFicheAtelier(NUM_FICHE)).thenReturn(Optional.of(existante));
+
+            assertThat(service.listerPieces(NUM_FICHE)).containsExactly(u);
+            assertThat(service.trouverPiece(NUM_FICHE, "84455012")).isEqualTo(u);
+
+            assertThatThrownBy(() -> service.trouverPiece(NUM_FICHE, "INCONNUE"))
+                    .isInstanceOf(RessourceIntrouvableException.class)
+                    .hasMessage("La pièce INCONNUE n'est pas utilisée sur l'intervention " + NUM_FICHE);
+        }
+
+        @Test
+        @DisplayName("ajouterPiece prélève le stock et fige le prix catalogue (RG42 à RG44)")
+        void ajouterPiece_nominaleEtErreurs() {
+            Intervention existante = intervention(moissonneuse(), mecanicien());
+            Piece courroie = new Piece("84455012", "Courroie", new BigDecimal("186.40"), 3);
+            when(repository.findAvecDetailsByNumFicheAtelier(NUM_FICHE)).thenReturn(Optional.of(existante));
+            when(pieceService.trouver("84455012")).thenReturn(courroie);
+
+            UtilisationPiece ajoutee = service.ajouterPiece(NUM_FICHE,
+                    new UtilisationPieceDTO("84455012", null, 2, new BigDecimal("1.00"), null));
+
+            assertThat(ajoutee.getQuantiteUtilisee()).isEqualTo(2);
+            assertThat(ajoutee.getPrixUnitaireApplique()).isEqualByComparingTo("186.40");
+            assertThat(courroie.getQuantiteStock()).isEqualTo(1);
+
+            assertThatThrownBy(() -> service.ajouterPiece(NUM_FICHE,
+                    new UtilisationPieceDTO(" ", null, 1, null, null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La référence fournisseur de la pièce est obligatoire (RG42)");
+
+            assertThatThrownBy(() -> service.ajouterPiece(NUM_FICHE,
+                    new UtilisationPieceDTO("84455012", null, null, null, null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("La quantité utilisée est obligatoire (RG42)");
+        }
+
+        @Test
+        @DisplayName("modifierQuantitePiece met à jour la quantité et vérifie la cohérence de référence")
+        void modifierQuantitePiece_nominaleEtIncoherente() {
+            Intervention existante = intervention(moissonneuse(), mecanicien());
+            Piece graisse = new Piece("GR-400", "Graisse", new BigDecimal("9.80"), 10);
+            existante.utiliserPiece(graisse, 2);
+            when(repository.findAvecDetailsByNumFicheAtelier(NUM_FICHE)).thenReturn(Optional.of(existante));
+            when(pieceService.trouver("GR-400")).thenReturn(graisse);
+
+            UtilisationPiece modifiee = service.modifierQuantitePiece(NUM_FICHE, "GR-400",
+                    new UtilisationPieceDTO("GR-400", null, 5, null, null));
+            assertThat(modifiee.getQuantiteUtilisee()).isEqualTo(5);
+            assertThat(graisse.getQuantiteStock()).isEqualTo(5);
+
+            assertThatThrownBy(() -> service.modifierQuantitePiece(NUM_FICHE, "GR-400",
+                    new UtilisationPieceDTO("AUTRE", null, 3, null, null)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("retirerPiece restitue le stock ou lève 404 si absente de l'intervention")
+        void retirerPiece_nominaleEtAbsente() {
+            Intervention existante = intervention(moissonneuse(), mecanicien());
+            Piece graisse = new Piece("GR-400", "Graisse", new BigDecimal("9.80"), 10);
+            Piece courroie = new Piece("84455012", "Courroie", new BigDecimal("186.40"), 3);
+            existante.utiliserPiece(graisse, 2);
+            when(repository.findAvecDetailsByNumFicheAtelier(NUM_FICHE)).thenReturn(Optional.of(existante));
+            when(pieceService.trouver("GR-400")).thenReturn(graisse);
+            when(pieceService.trouver("84455012")).thenReturn(courroie);
+
+            service.retirerPiece(NUM_FICHE, "GR-400");
+            assertThat(graisse.getQuantiteStock()).isEqualTo(10);
+            assertThat(existante.getUtilisationsPieces()).isEmpty();
+
+            assertThatThrownBy(() -> service.retirerPiece(NUM_FICHE, "84455012"))
+                    .isInstanceOf(RessourceIntrouvableException.class)
+                    .hasMessage("La pièce 84455012 n'est pas utilisée sur l'intervention " + NUM_FICHE);
         }
     }
 }

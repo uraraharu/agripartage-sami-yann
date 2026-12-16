@@ -8,6 +8,7 @@ import fr.lns.agripartage.exploitation.Exploitation;
 import fr.lns.agripartage.exploitation.FormeJuridique;
 import fr.lns.agripartage.materiel.Automoteur;
 import fr.lns.agripartage.personne.Personne;
+import fr.lns.agripartage.piece.Piece;
 import fr.lns.agripartage.salarie.Poste;
 import fr.lns.agripartage.salarie.Salarie;
 import org.junit.jupiter.api.DisplayName;
@@ -64,6 +65,7 @@ class InterventionControllerTest {
         Intervention intervention = new Intervention(NUM_FICHE, moi, kevin, LocalDate.of(2026, 8, 16),
                 TypeIntervention.REPARATION_CASSE, new BigDecimal("3.5"), bon, new BigDecimal("150.00"));
         intervention.setDescription("Remplacement courroie");
+        intervention.utiliserPiece(new Piece("84455012", "Courroie", new BigDecimal("186.40"), 3), 1);
         return intervention;
     }
 
@@ -78,7 +80,9 @@ class InterventionControllerTest {
                 .andExpect(jsonPath("$[0].numFicheAtelier").value(NUM_FICHE))
                 .andExpect(jsonPath("$[0].numBonTravail").value("0412"))
                 .andExpect(jsonPath("$[0].montantFranchise").value(150.00))
-                .andExpect(jsonPath("$[0].coutMainOeuvre").value(98.00));
+                .andExpect(jsonPath("$[0].coutPieces").value(186.40))
+                .andExpect(jsonPath("$[0].coutMainOeuvre").value(98.00))
+                .andExpect(jsonPath("$[0].coutTotal").value(284.40));
 
         mvc.perform(get("/api/interventions").param("numInventaire", "MOI-01"))
                 .andExpect(status().isOk())
@@ -155,5 +159,42 @@ class InterventionControllerTest {
         doThrow(new RessourceIntrouvableException("Aucune intervention avec le numéro A-2026-999"))
                 .when(service).supprimer("A-2026-999");
         mvc.perform(delete("/api/interventions/A-2026-999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("endpoints des pièces utilisées : lister, trouver, ajouter, modifier et retirer")
+    void piecesUtilisees_endpoints() throws Exception {
+        Intervention intervention = casse();
+        UtilisationPiece u = intervention.getUtilisationsPieces().getFirst();
+        when(service.listerPieces(NUM_FICHE)).thenReturn(List.of(u));
+        when(service.trouverPiece(NUM_FICHE, "84455012")).thenReturn(u);
+        when(service.ajouterPiece(eq(NUM_FICHE), any(UtilisationPieceDTO.class))).thenReturn(u);
+        when(service.modifierQuantitePiece(eq(NUM_FICHE), eq("84455012"), any(UtilisationPieceDTO.class))).thenReturn(u);
+
+        mvc.perform(get("/api/interventions/" + NUM_FICHE + "/pieces"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].refFournisseur").value("84455012"))
+                .andExpect(jsonPath("$[0].prixUnitaireApplique").value(186.40))
+                .andExpect(jsonPath("$[0].sousTotal").value(186.40));
+
+        mvc.perform(get("/api/interventions/" + NUM_FICHE + "/pieces/84455012"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantiteUtilisee").value(1));
+
+        mvc.perform(post("/api/interventions/" + NUM_FICHE + "/pieces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refFournisseur\":\"84455012\",\"quantiteUtilisee\":1}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/interventions/" + NUM_FICHE + "/pieces/84455012"))
+                .andExpect(jsonPath("$.sousTotal").value(186.40));
+
+        mvc.perform(put("/api/interventions/" + NUM_FICHE + "/pieces/84455012")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantiteUtilisee\":1}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/interventions/" + NUM_FICHE + "/pieces/84455012"))
+                .andExpect(status().isNoContent());
+        verify(service).retirerPiece(NUM_FICHE, "84455012");
     }
 }

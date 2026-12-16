@@ -12,11 +12,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/** API REST des interventions d'atelier. Aucune règle métier ici : tout passe par {@link InterventionService}. */
+/** API REST des interventions d'atelier et des pièces consommées. Aucune règle métier ici. */
 @RestController
 @RequestMapping(InterventionController.CHEMIN)
 public class InterventionController {
@@ -58,5 +60,41 @@ public class InterventionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimer(@PathVariable String numFicheAtelier) {
         service.supprimer(numFicheAtelier);
+    }
+
+    // ---------- Pièces utilisées ----------
+
+    @GetMapping("/{numFicheAtelier}/pieces")
+    public List<UtilisationPieceDTO> listerPieces(@PathVariable String numFicheAtelier) {
+        return service.listerPieces(numFicheAtelier).stream().map(UtilisationPieceDTO::depuis).toList();
+    }
+
+    @GetMapping("/{numFicheAtelier}/pieces/{refFournisseur}")
+    public UtilisationPieceDTO trouverPiece(@PathVariable String numFicheAtelier,
+                                            @PathVariable String refFournisseur) {
+        return UtilisationPieceDTO.depuis(service.trouverPiece(numFicheAtelier, refFournisseur));
+    }
+
+    @PostMapping("/{numFicheAtelier}/pieces")
+    public ResponseEntity<UtilisationPieceDTO> ajouterPiece(@PathVariable String numFicheAtelier,
+                                                            @RequestBody UtilisationPieceDTO donnees) {
+        UtilisationPiece utilisation = service.ajouterPiece(numFicheAtelier, donnees);
+        String refEncodee = UriUtils.encodePathSegment(
+                utilisation.getPiece().getRefFournisseur(), StandardCharsets.UTF_8);
+        return ResponseEntity.created(URI.create(CHEMIN + "/" + numFicheAtelier + "/pieces/" + refEncodee))
+                .body(UtilisationPieceDTO.depuis(utilisation));
+    }
+
+    @PutMapping("/{numFicheAtelier}/pieces/{refFournisseur}")
+    public UtilisationPieceDTO modifierQuantitePiece(@PathVariable String numFicheAtelier,
+                                                     @PathVariable String refFournisseur,
+                                                     @RequestBody UtilisationPieceDTO donnees) {
+        return UtilisationPieceDTO.depuis(service.modifierQuantitePiece(numFicheAtelier, refFournisseur, donnees));
+    }
+
+    @DeleteMapping("/{numFicheAtelier}/pieces/{refFournisseur}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retirerPiece(@PathVariable String numFicheAtelier, @PathVariable String refFournisseur) {
+        service.retirerPiece(numFicheAtelier, refFournisseur);
     }
 }
