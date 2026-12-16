@@ -89,7 +89,9 @@ public class InterventionService {
 
     @Transactional
     public void supprimer(String numFicheAtelier) {
-        repository.delete(chargerIntervention(numFicheAtelier));
+        Intervention intervention = chargerIntervention(numFicheAtelier);
+        intervention.detacherDuBon();
+        repository.delete(intervention);
     }
 
     // ---------- Chargements ----------
