@@ -95,6 +95,7 @@ public class InterventionService {
     @Transactional
     public void supprimer(String numFicheAtelier) {
         Intervention intervention = chargerIntervention(numFicheAtelier);
+        intervention.detacherDuBon();
         intervention.retirerToutesLesPieces();
         intervention.getMateriel().retirerIntervention(intervention);
         repository.delete(intervention);

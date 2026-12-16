@@ -102,7 +102,7 @@ class BonTravailServiceTest {
     private static BonTravailDTO dto(String numBon, BigDecimal quantite, String numInventaire, Integer idRedacteur,
                                      String numReservation, String matricule, BigDecimal heures) {
         return new BonTravailDTO(numBon, DATE_BON, quantite, "Coussac-Bonneval", null, DEPART, RETOUR,
-                numInventaire, idRedacteur, numReservation, matricule, heures, null, null);
+                numInventaire, idRedacteur, numReservation, matricule, heures, null, null, null);
     }
 
     @Nested
