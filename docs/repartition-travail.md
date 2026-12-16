@@ -1,7 +1,7 @@
 # Plan de répartition du travail – AgriPartage
 
 Équipe : **Sami** (@SLONG3RAS) et **Yann** (@uraraharu).
-État au 2026-12-09. Ce plan ne liste que le **travail restant** ; ce qui est déjà livré est rappelé en section 1 pour situer le point de départ.
+État au 2026-12-16 (plan initial du 2026-12-09). Le lot 1 est presque terminé : il reste **E1** (en cours), **E3** et **E5**. Le lot 2 (interface web) peut démarrer : voir le réseau PERT en section 5.
 
 Le sujet ne demande que la couche modèle ; l'équipe va jusqu'à une **application web complète**, en 4 lots :
 
@@ -18,6 +18,17 @@ Le sujet ne demande que la couche modèle ; l'équipe va jusqu'à une **applicat
 - Sécurité de la forge : ruleset `main`, CODEOWNERS, Dependabot, protection des secrets (`docs/SECURITE-FORGE.md`, sections 1 à 5).
 - Socle technique : Spring Boot, JPA, PostgreSQL / H2, Docker, starters web et Thymeleaf, package `commun` (gestion des erreurs).
 - Features complètes (entité, DTO, Repository, Service, Controller, tests) : `exploitation` (+ `FormeJuridique`), `categorie` (+ `UniteFacturation`), `salarie` (+ `Poste`).
+
+### 1 bis. Avancement du lot 1 au 2026-12-16
+
+| État | Sami | Yann |
+|---|---|---|
+| Fusionné dans `main` | A3 Personne, A4 Liens Personne, A6 TauxHoraire, B5 Piece, C1 Reservation, D1 Intervention, D2 UtilisationPiece, E2 Test complet | A1 CI, A2 CODEOWNERS, A5 Tarif, B1 Materiel, B2 Automoteur, B3 OutilAttele, B4 Liens matériel, C2 BonTravail, D3 Facture, E4 Doc de la CI |
+| En cours | – | **E1 Facture du mois** (branche `E1-Facture-du-mois`, pas encore de PR) |
+| À faire | **E3** Règles déduites, **E5** README (le `README.md` contient encore « a faire : Présentation du projet ») | – |
+| À faire à deux | E6 Revue finale, après E1, E3, E5 | E6 Revue finale |
+
+À ranger sur GitHub : les issues #45 (B2), #50 (C2) et #57 (E4) sont encore ouvertes alors que leur travail est fusionné ; l'issue #59 (E6) est fermée alors que la revue finale ne peut pas encore avoir eu lieu.
 
 ## 2. Principes de répartition
 
@@ -62,7 +73,7 @@ Pas encore de dates : le PERT donne l'**ordre** des tâches, compté en étapes 
 
 En gras : la plus longue chaîne. « Attend l'autre » : c'est le moment d'avancer les tâches indépendantes (E3, E5, A2, A4, B3, B5, E4…).
 
-## 4. Lot 1 – Modèle et API REST (en cours)
+## 4. Lot 1 – Modèle et API REST (presque terminé, voir 1 bis)
 
 ### Phase A – Fondations (en parallèle, tout de suite)
 
@@ -126,7 +137,7 @@ Les lots se chevauchent : chaque tâche démarre dès que ses prérequis (colonn
 
 ### Lot 2 – Interface web (Thymeleaf, branchée sur l'API)
 
-Chaque écran est un client de l'API REST du lot 1. W1 bloque tous les écrans : Yann peut le faire pendant les étapes où il attend Sami (étapes 3 et 5 du lot 1).
+Chaque écran est un client de l'API REST du lot 1. W1 bloque tous les écrans. Les prérequis du lot 1 sont tous fusionnés, sauf E1, dont dépend W9.
 
 | # | Tâche | Responsable | Dépend de | Règles |
 |---|---|---|---|---|
@@ -140,6 +151,42 @@ Chaque écran est un client de l'API REST du lot 1. W1 bloque tous les écrans :
 | W8 | Écrans Bons de travail : saisie après utilisation, compteurs, chauffeur, montant HT | Yann | W1, C2 | RG27 à RG35 |
 | W9 | Écrans Facturation : génération du mois, détail des factures, paiement, retards | Yann | W1, E1 | RG45 à RG52 |
 | W10 | Tableau de bord : réservations du jour, matériels en panne, factures en retard | Sami | W4, W9 | – |
+
+#### Réseau PERT du lot 2
+
+![Réseau PERT du lot 2](pert-lot2.png)
+
+Comme pour le lot 1, on compte en **étapes** (une tâche = une étape), sans dates. Chaque case donne l'étape au plus tôt, l'étape au plus tard et la marge. Seules les dépendances techniques sont tracées, et E1 (lot 1, en cours) y figure parce que W9 l'attend.
+
+| Tâche | Antériorités | Au plus tôt | Au plus tard | Marge |
+|---|---|---|---|---|
+| E1 Facture du mois (lot 1) | – | 1 | 1 | 0 |
+| **W1** Socle web | – (A1 ✔) | 1 | 1 | 0 |
+| W2 Exploitations et personnes | W1 | 2 | 3 | 1 |
+| W3 Salariés | W1 | 2 | 3 | 1 |
+| **W4** Réservations | W1 | 2 | 2 | 0 |
+| W5 Atelier | W1 | 2 | 3 | 1 |
+| W6 Catégories et tarifs | W1 | 2 | 3 | 1 |
+| W7 Matériel | W1 | 2 | 3 | 1 |
+| W8 Bons de travail | W1 | 2 | 3 | 1 |
+| **W9** Facturation | W1, E1 | 2 | 2 | 0 |
+| **W10** Tableau de bord | W4, W9 | 3 | 3 | 0 |
+
+**Chemins critiques** (3 étapes) : W1 → W4 → W10, W1 → W9 → W10 et E1 → W9 → W10. Un retard sur W1, W4, W9 ou E1 retarde le tableau de bord, donc la fin du lot.
+
+**Ordre conseillé** (chacun ne fait qu'une tâche à la fois) : W1 bloque tous les écrans de Sami, qui avance d'abord les deux tâches restantes du lot 1. Les tâches critiques passent en premier.
+
+| Étape | Sami | Yann |
+|---|---|---|
+| 1 | E3 Règles déduites (lot 1) | **E1 Facture du mois** (déjà commencée) |
+| 2 | E5 README (lot 1) | **W1 Socle web** |
+| 3 | **W4 Réservations** | **W9 Facturation** |
+| 4 | **W10 Tableau de bord** | W6 Catégories et tarifs |
+| 5 | W2 Exploitations et personnes | W7 Matériel |
+| 6 | W3 Salariés | W8 Bons de travail |
+| 7 | W5 Atelier | S1 Connexion (lot 3) |
+
+Le lot 2 se termine à l'étape 7, avec W5 côté Sami. Yann finit ses écrans à l'étape 6 et démarre donc le lot 3 à l'étape 7 (S1 ne dépend que de W1), et S2 (Sami) suit S1. E6 (revue finale du lot 1, à deux) se cale dès que E1, E3 et E5 sont fusionnés, par exemple entre les étapes 2 et 3.
 
 ### Lot 3 – Comptes et sécurité
 
