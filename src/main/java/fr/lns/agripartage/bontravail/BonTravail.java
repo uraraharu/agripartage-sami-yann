@@ -1,6 +1,8 @@
 package fr.lns.agripartage.bontravail;
 
 import fr.lns.agripartage.exploitation.Exploitation;
+import fr.lns.agripartage.facture.Facture;
+import fr.lns.agripartage.intervention.Intervention;
 import fr.lns.agripartage.materiel.Materiel;
 import fr.lns.agripartage.personne.Personne;
 import fr.lns.agripartage.reservation.EtatReservation;
@@ -12,11 +14,15 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -90,6 +96,15 @@ public class BonTravail {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "matricule_chauffeur")
     private Salarie chauffeur;
+
+    /** RG46 : un bon n'est facturé qu'une seule fois ; null tant qu'il n'est pas facturé. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "num_facture")
+    private Facture facture;
+
+    /** RG40 : interventions d'atelier (réparations après casse) rattachées à ce bon. */
+    @OneToMany(mappedBy = "bonTravail")
+    private final List<Intervention> interventions = new ArrayList<>();
 
     /** Constructeur réservé à JPA. */
     protected BonTravail() {
@@ -273,6 +288,14 @@ public class BonTravail {
         }
     }
 
+    /** RG46 : un bon facturé est figé, son montant ne doit plus changer. */
+    private void verifierNonFacture() {
+        if (facture != null) {
+            throw new IllegalStateException("Le bon " + numBon + " est facturé (facture " + facture.getNumFacture()
+                    + ") : il ne peut plus être modifié ni supprimé (RG46)");
+        }
+    }
+
     /** Comparaison par SIRET via l'accesseur : l'exploitation relue en base peut être un proxy Hibernate. */
     private static boolean memeExploitation(Personne une, Personne autre) {
         Exploitation premiere = une.getExploitation();
@@ -350,6 +373,7 @@ public class BonTravail {
      */
     public void modifierRealisation(LocalDate dateBon, BigDecimal quantiteRealisee,
                                     BigDecimal compteurDepart, BigDecimal compteurRetour) {
+        verifierNonFacture();
         LocalDate date = validerDateBon(dateBon);
         BigDecimal quantite = validerQuantite(quantiteRealisee);
         BigDecimal depart = normaliserCompteur(compteurDepart, "Le compteur de départ");
@@ -381,6 +405,7 @@ public class BonTravail {
      * @throws IllegalStateException    si la réservation est annulée (RG26) ou pas encore confirmée
      */
     public void rattacherReservation(Reservation nouvelle) {
+        verifierNonFacture();
         if (nouvelle == null) {
             throw new IllegalArgumentException("La réservation est obligatoire ; utilisez detacherReservation()");
         }
@@ -398,6 +423,7 @@ public class BonTravail {
 
     /** Détache le bon de sa réservation (des deux côtés) ; sans effet s'il n'en a pas. */
     public void detacherReservation() {
+        verifierNonFacture();
         if (reservation == null) {
             return;
         }
@@ -423,6 +449,7 @@ public class BonTravail {
      *                                  heures sont invalides ou dépassent les heures moteur (RG35)
      */
     public void affecterChauffeur(Salarie salarie, BigDecimal heures) {
+        verifierNonFacture();
         if (salarie == null) {
             throw new IllegalArgumentException("Le chauffeur est obligatoire ; utilisez retirerChauffeur()");
         }
@@ -438,8 +465,113 @@ public class BonTravail {
 
     /** Retire le chauffeur et ses heures ; sans effet s'il n'y en a pas. */
     public void retirerChauffeur() {
+        verifierNonFacture();
         this.chauffeur = null;
         this.heuresChauffeur = null;
+    }
+
+    // ---------- Interventions et franchises (RG40, RG41, RG47) ----------
+
+    public List<Intervention> getInterventions() {
+        return Collections.unmodifiableList(interventions);
+    }
+
+    /**
+     * Associe une intervention à ce bon (maintien de l'association bidirectionnelle). Appelée par
+     * {@link Intervention}, qui contrôle la cohérence casse / bon / franchise (RG40, RG41).
+     *
+     * @throws IllegalArgumentException si l'intervention est absente ou n'est pas rattachée à ce bon
+     * @throws IllegalStateException    si le bon est déjà facturé et que l'intervention porte une franchise (RG47)
+     */
+    public void ajouterIntervention(Intervention intervention) {
+        if (intervention == null) {
+            throw new IllegalArgumentException("L'intervention est obligatoire");
+        }
+        if (!this.equals(intervention.getBonTravail())) {
+            throw new IllegalArgumentException("L'intervention " + intervention.getNumFicheAtelier()
+                    + " n'est pas rattachée au bon " + numBon);
+        }
+        if (interventions.stream().noneMatch(i -> i == intervention || i.equals(intervention))) {
+            verifierFranchiseModifiable(intervention);
+            interventions.add(intervention);
+        }
+    }
+
+    /**
+     * Retire une intervention de ce bon, par exemple avant de la supprimer.
+     *
+     * @throws IllegalStateException si le bon est facturé et que l'intervention porte une franchise (RG47)
+     */
+    public void retirerIntervention(Intervention intervention) {
+        if (intervention == null) {
+            throw new IllegalArgumentException("L'intervention est obligatoire");
+        }
+        if (interventions.stream().anyMatch(i -> i == intervention || i.equals(intervention))) {
+            verifierFranchiseModifiable(intervention);
+            interventions.removeIf(i -> i == intervention || i.equals(intervention));
+        }
+    }
+
+    /** Une franchise ajoutée ou retirée après facturation changerait le total d'une facture déjà émise. */
+    private void verifierFranchiseModifiable(Intervention intervention) {
+        if (facture != null && intervention.getMontantFranchise() != null) {
+            throw new IllegalStateException("Le bon " + numBon + " est déjà facturé (facture "
+                    + facture.getNumFacture() + ") : sa franchise de casse ne peut plus changer (RG47)");
+        }
+    }
+
+    /** Somme des franchises de casse des interventions rattachées à ce bon (RG41, RG47), au centime. */
+    public BigDecimal montantFranchises() {
+        return interventions.stream()
+                .map(Intervention::getMontantFranchise)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO.setScale(DECIMALES_MONTANT), BigDecimal::add);
+    }
+
+    // ---------- Facture (RG45, RG46) ----------
+
+    public Facture getFacture() {
+        return facture;
+    }
+
+    /** RG46 : vrai si le bon est déjà sur une facture. */
+    public boolean estFacture() {
+        return facture != null;
+    }
+
+    /**
+     * Enregistre la facture du bon (côté bon de l'association bidirectionnelle). Appelée par
+     * {@code Facture.ajouterBon}, qui contrôle l'exploitation et le mois (RG45).
+     *
+     * @throws IllegalArgumentException si la facture est absente ou ne contient pas ce bon
+     * @throws IllegalStateException    si le bon est déjà facturé (RG46)
+     */
+    public void affecterFacture(Facture nouvelle) {
+        if (nouvelle == null) {
+            throw new IllegalArgumentException("La facture est obligatoire");
+        }
+        verifierNonFacture();
+        if (!nouvelle.getBons().contains(this)) {
+            throw new IllegalArgumentException("Le bon " + numBon + " doit être ajouté par Facture.ajouterBon");
+        }
+        this.facture = nouvelle;
+    }
+
+    /**
+     * Libère le bon de sa facture, quand la facture est supprimée. Appelée par la facture après avoir retiré
+     * le bon de sa liste ; sans effet si le bon n'est pas facturé.
+     *
+     * @throws IllegalArgumentException si la facture contient encore ce bon
+     */
+    public void retirerFacture() {
+        if (facture == null) {
+            return;
+        }
+        if (facture.getBons().contains(this)) {
+            throw new IllegalArgumentException("Le bon " + numBon + " est encore sur la facture "
+                    + facture.getNumFacture());
+        }
+        this.facture = null;
     }
 
     // ---------- Montant (RG19, RG27, RG33) ----------

@@ -105,6 +105,7 @@ public class Intervention {
         BigDecimal dureeValidee = validerDuree(dureeHeures);
         BigDecimal franchiseValidee = validerCasseEtFranchise(
                 materielValide, typeValide, bonTravail, montantFranchise);
+        verifierBonNonFacture(bonTravail);
 
         this.numFicheAtelier = numeroValide;
         this.materiel = materielValide;
@@ -114,9 +115,23 @@ public class Intervention {
         this.dureeHeures = dureeValidee;
         this.bonTravail = bonTravail;
         this.montantFranchise = franchiseValidee;
+        if (bonTravail != null) {
+            bonTravail.ajouterIntervention(this);
+        }
     }
 
     // ---------- Validation ----------
+
+    /**
+     * RG47 : la franchise d'une casse va sur la facture du bon ; si ce bon est déjà facturé, l'ajouter ou la
+     * retirer changerait le total d'une facture émise.
+     */
+    private static void verifierBonNonFacture(BonTravail bon) {
+        if (bon != null && bon.estFacture()) {
+            throw new IllegalStateException("Le bon de travail " + bon.getNumBon()
+                    + " est déjà facturé : la franchise de casse ne peut plus être ajoutée, modifiée ou retirée (RG47)");
+        }
+    }
 
     private static String validerNumFiche(String numFiche) {
         if (numFiche == null || !FORMAT_NUM_FICHE.matcher(numFiche).matches()) {
@@ -276,7 +291,14 @@ public class Intervention {
         String descriptionValidee = normaliserDescription(description);
         BigDecimal franchiseValidee = validerCasseEtFranchise(
                 materiel, typeValide, bonTravail, montantFranchise);
+        boolean changementBon = !Objects.equals(this.bonTravail, bonTravail);
+        boolean changementFranchise = !memeMontant(this.montantFranchise, franchiseValidee);
+        if (changementBon || changementFranchise) {
+            verifierBonNonFacture(this.bonTravail);
+            verifierBonNonFacture(bonTravail);
+        }
 
+        BonTravail ancienBon = this.bonTravail;
         this.salarie = salarieValide;
         this.dateIntervention = dateValidee;
         this.type = typeValide;
@@ -284,6 +306,30 @@ public class Intervention {
         this.description = descriptionValidee;
         this.bonTravail = bonTravail;
         this.montantFranchise = franchiseValidee;
+        if (changementBon) {
+            if (ancienBon != null) {
+                ancienBon.retirerIntervention(this);
+            }
+            if (bonTravail != null) {
+                bonTravail.ajouterIntervention(this);
+            }
+        }
+    }
+
+    /**
+     * Détache l'intervention de son bon (côté bon), avant sa suppression.
+     *
+     * @throws IllegalStateException si le bon est déjà facturé (RG47)
+     */
+    public void detacherDuBon() {
+        if (bonTravail != null) {
+            verifierBonNonFacture(bonTravail);
+            bonTravail.retirerIntervention(this);
+        }
+    }
+
+    private static boolean memeMontant(BigDecimal un, BigDecimal autre) {
+        return un == null ? autre == null : autre != null && un.compareTo(autre) == 0;
     }
 
     /**
