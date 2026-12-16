@@ -1,5 +1,6 @@
 package fr.lns.agripartage.facture;
 
+import fr.lns.agripartage.bontravail.BonTravail;
 import fr.lns.agripartage.bontravail.BonTravailService;
 import fr.lns.agripartage.commun.RessourceIntrouvableException;
 import fr.lns.agripartage.exploitation.Exploitation;
@@ -9,11 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Cas d'utilisation des factures : création avec ses bons, paiement et suppression d'une facture non payée.
+ * Cas d'utilisation des factures : génération de la facture mensuelle, création avec des bons choisis, paiement
+ * et suppression d'une facture non payée.
  * Les règles (RG45 à RG52) sont contrôlées par {@link Facture} ; le service vérifie l'unicité (numéro, et
  * exploitation + mois).
  * <p>
@@ -61,19 +64,67 @@ public class FactureService {
         Exploitation exploitation = chargerExploitation(donnees.siretExploitation());
         LocalDate dateEmission = donnees.dateEmission() != null ? donnees.dateEmission() : LocalDate.now();
         Facture facture = new Facture(donnees.numFacture(), exploitation, donnees.moisFacture(), dateEmission);
+        List<BonTravail> bons = numerosDeBons(donnees).stream().map(bonTravailService::trouver).toList();
+        return enregistrer(facture, bons);
+    }
+
+    /**
+     * Génère la facture mensuelle d'une exploitation (RG45) : tous ses bons non facturés du mois, avec les
+     * franchises de casse qui s'y rattachent (RG47), sous le numéro suivant de l'année d'émission (RG48 : 0001
+     * pour la première facture de l'année).
+     *
+     * @param dateEmission date d'émission ; la date du jour si elle est absente
+     * @throws IllegalArgumentException si le SIRET ou le mois est absent, ou si le mois n'est pas terminé
+     * @throws IllegalStateException    si l'exploitation a déjà une facture pour ce mois (RG45) ou n'a aucun bon
+     *                                  à facturer
+     */
+    @Transactional
+    public Facture genererFactureMensuelle(String siret, YearMonth mois, LocalDate dateEmission) {
+        Exploitation exploitation = chargerExploitation(siret);
+        if (mois == null) {
+            throw new IllegalArgumentException("Le mois à facturer est obligatoire (RG45)");
+        }
+        verifierMoisNonFacture(exploitation.getSiret(), mois);
+        LocalDate emission = dateEmission != null ? dateEmission : LocalDate.now();
+        List<BonTravail> bons = bonTravailService.listerAFacturer(exploitation.getSiret(), mois);
+        if (bons.isEmpty()) {
+            throw new IllegalStateException("Aucun bon à facturer pour l'exploitation " + exploitation.getSiret()
+                    + " en " + mois);
+        }
+        Facture facture = new Facture(numeroSuivant(emission.getYear()), exploitation, mois, emission);
+        return enregistrer(facture, bons);
+    }
+
+    /** RG48 : numéro suivant de l'année, à partir du plus grand numéro déjà attribué cette année. */
+    private String numeroSuivant(int annee) {
+        String dernier = repository.findTopByNumFactureStartingWithOrderByNumFactureDesc(annee + "-")
+                .map(Facture::getNumFacture)
+                .orElse(null);
+        return Facture.numeroSuivant(annee, dernier);
+    }
+
+    /**
+     * Contrôle l'unicité (numéro, exploitation + mois), enregistre la facture puis lui ajoute ses bons.
+     * L'identifiant étant attribué, save() fait un merge et renvoie une copie gérée : les bons (déjà gérés)
+     * doivent pointer vers cette copie, sinon Hibernate refuse la référence à une facture non enregistrée.
+     * Une exception sur un bon annule la transaction : la facture n'est pas enregistrée.
+     */
+    private Facture enregistrer(Facture facture, List<BonTravail> bons) {
         if (repository.existsById(facture.getNumFacture())) {
             throw new IllegalStateException("Une facture avec le numéro " + facture.getNumFacture() + " existe déjà");
         }
-        if (repository.existsByExploitationSiretAndMoisFacture(exploitation.getSiret(), facture.getMoisFacture())) {
-            throw new IllegalStateException("L'exploitation " + exploitation.getSiret()
-                    + " a déjà une facture pour le mois " + facture.getMoisFacture() + " (RG45)");
-        }
-        // L'identifiant étant attribué, save() fait un merge et renvoie une copie gérée : les bons (déjà gérés)
-        // doivent pointer vers cette copie, sinon Hibernate refuse la référence à une facture non enregistrée.
-        // Une exception sur un bon annule la transaction : la facture n'est pas enregistrée.
+        verifierMoisNonFacture(facture.getExploitation().getSiret(), facture.getMoisFacture());
         Facture enregistree = repository.save(facture);
-        numerosDeBons(donnees).forEach(numBon -> enregistree.ajouterBon(bonTravailService.trouver(numBon)));
+        bons.forEach(enregistree::ajouterBon);
         return preparer(enregistree);
+    }
+
+    /** RG45 : une seule facture par exploitation et par mois. */
+    private void verifierMoisNonFacture(String siret, YearMonth mois) {
+        if (repository.existsByExploitationSiretAndMoisFacture(siret, mois)) {
+            throw new IllegalStateException("L'exploitation " + siret
+                    + " a déjà une facture pour le mois " + mois + " (RG45)");
+        }
     }
 
     /** RG52 : enregistre le paiement d'une facture. */

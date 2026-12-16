@@ -13,6 +13,9 @@ public interface FactureRepository extends JpaRepository<Facture, String> {
 
     boolean existsByExploitationSiretAndMoisFacture(String siret, YearMonth moisFacture);
 
+    /** Dernière facture dont le numéro commence par le préfixe (ex. « 2026- ») : base de la numérotation (RG48). */
+    Optional<Facture> findTopByNumFactureStartingWithOrderByNumFactureDesc(String prefixe);
+
     @Override
     @EntityGraph(attributePaths = {"exploitation"})
     List<Facture> findAll(Sort sort);

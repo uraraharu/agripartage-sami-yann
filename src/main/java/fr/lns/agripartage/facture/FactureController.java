@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 /**
@@ -51,6 +52,20 @@ public class FactureController {
     @PostMapping
     public ResponseEntity<FactureDTO> creer(@RequestBody FactureDTO donnees) {
         Facture facture = service.creer(donnees);
+        return ResponseEntity.created(URI.create(CHEMIN + "/" + facture.getNumFacture()))
+                .body(FactureDTO.depuis(facture, LocalDate.now()));
+    }
+
+    /**
+     * Génère la facture mensuelle d'une exploitation : bons non facturés du mois, franchises, numéro suivant de
+     * l'année (RG45, RG47, RG48). Exemple : {@code POST /api/factures/generation?siret=81234567800019&mois=2026-08}.
+     */
+    @PostMapping("/generation")
+    public ResponseEntity<FactureDTO> generer(@RequestParam String siret,
+                                              @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth mois,
+                                              @RequestParam(required = false)
+                                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateEmission) {
+        Facture facture = service.genererFactureMensuelle(siret, mois, dateEmission);
         return ResponseEntity.created(URI.create(CHEMIN + "/" + facture.getNumFacture()))
                 .body(FactureDTO.depuis(facture, LocalDate.now()));
     }

@@ -460,6 +460,44 @@ class FactureTest {
     }
 
     @Nested
+    @DisplayName("Numérotation annuelle (RG48)")
+    class Numerotation {
+
+        @Test
+        @DisplayName("la première facture de l'année porte le numéro 0001")
+        void numeroSuivant_premiereDeLAnnee() {
+            assertThat(Facture.numeroSuivant(2026, null)).isEqualTo("2026-0001");
+            assertThat(Facture.numeroSuivant(2027, null)).isEqualTo("2027-0001");
+        }
+
+        @Test
+        @DisplayName("le numéro suivant est le dernier numéro de l'année plus un, sur quatre chiffres")
+        void numeroSuivant_dernierPlusUn() {
+            assertThat(Facture.numeroSuivant(2026, "2026-0213")).isEqualTo("2026-0214");
+            assertThat(Facture.numeroSuivant(2026, "2026-0009")).isEqualTo("2026-0010");
+            assertThat(Facture.numeroSuivant(2026, "2026-9998")).isEqualTo("2026-9999");
+        }
+
+        @Test
+        @DisplayName("un dernier numéro mal formé ou d'une autre année est refusé")
+        void numeroSuivant_dernierNumeroInvalide_leveException() {
+            assertThatThrownBy(() -> Facture.numeroSuivant(2026, "2025-0150"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le dernier numéro 2025-0150 n'est pas un numéro de facture de 2026");
+            assertThatThrownBy(() -> Facture.numeroSuivant(2026, "2026-15"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("au-delà de 9999 factures dans l'année, la numérotation est épuisée")
+        void numeroSuivant_epuise_leveException() {
+            assertThatThrownBy(() -> Facture.numeroSuivant(2026, "2026-9999"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Les numéros de facture de 2026 sont épuisés (2026-9999)");
+        }
+    }
+
+    @Nested
     @DisplayName("Identité et conversion du mois")
     class Identite {
 
