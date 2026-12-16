@@ -144,7 +144,7 @@ Les exemples proviennent des documents existants A (tarifs AG), B (planning du h
 
 ## 2. Règles de gestion
 
-*Les règles marquées (D) sont des déductions, à faire valider par M. Lacotte et Mme Marcoux.*
+*Les règles marquées (D) sont des déductions, à faire valider par M. Lacotte et Mme Marcoux. Le détail des hypothèses retenues et leur vérification dans le code figurent dans [regles_deduites.md](regles_deduites.md).*
 
 ### Exploitations et personnes
 - RG1 : Un adhérent est une exploitation, identifiée par son SIRET (14 chiffres, unique).
