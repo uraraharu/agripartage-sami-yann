@@ -56,6 +56,7 @@ class OutilAtteleTest {
             assertThat(outil.getEtat()).isEqualTo(EtatMateriel.DISPONIBLE);
             assertThat(outil.getLargeurTravailM()).isEqualByComparingTo("1.60");
             assertThat(outil.getPuissanceMinCh()).isEqualTo(PUISSANCE_MIN);
+            assertThat(outil.estAutomoteur()).isFalse();
         }
 
         @Test

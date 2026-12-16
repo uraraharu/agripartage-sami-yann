@@ -237,6 +237,15 @@ public abstract class Materiel {
         this.categorie = validerCategorie(categorie);
     }
 
+    /**
+     * Vrai pour un automoteur, qui a un compteur horaire (RG10, RG30). Méthode redéfinie par {@link Automoteur}
+     * plutôt qu'un {@code instanceof} : un matériel relu en base par une association paresseuse est un proxy
+     * Hibernate de {@code Materiel}, jamais une instance d'{@code Automoteur}.
+     */
+    public boolean estAutomoteur() {
+        return false;
+    }
+
     // ---------- Responsable (RG14) ----------
 
     public Personne getResponsable() {

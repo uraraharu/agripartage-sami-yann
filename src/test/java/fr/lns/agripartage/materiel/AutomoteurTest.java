@@ -57,6 +57,7 @@ class AutomoteurTest {
             assertThat(automoteur.getPuissanceCh()).isEqualTo(PUISSANCE);
             assertThat(automoteur.getCompteurHoraire()).isEqualByComparingTo("2314.5");
             assertThat(automoteur.getImmatriculation()).isNull();
+            assertThat(automoteur.estAutomoteur()).isTrue();
         }
 
         @Test

@@ -1,5 +1,6 @@
 package fr.lns.agripartage.reservation;
 
+import fr.lns.agripartage.bontravail.BonTravail;
 import fr.lns.agripartage.materiel.Materiel;
 import fr.lns.agripartage.personne.Personne;
 import jakarta.persistence.Column;
@@ -10,12 +11,16 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -57,6 +62,10 @@ public class Reservation {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "id_personne", nullable = false, updatable = false)
     private Personne demandeur;
+
+    /** RG31 : une réservation donne lieu à 0 à n bons de travail. */
+    @OneToMany(mappedBy = "reservation")
+    private final List<BonTravail> bons = new ArrayList<>();
 
     /** Constructeur réservé à JPA. */
     protected Reservation() {
@@ -212,12 +221,53 @@ public class Reservation {
         this.statut = EtatReservation.CONFIRMEE;
     }
 
-    /** Annule la réservation ; impossible si elle est déjà annulée (RG23, RG26). */
+    /**
+     * Annule la réservation (RG23, RG26).
+     *
+     * @throws IllegalStateException si elle est déjà annulée ou si elle a donné lieu à un bon de travail
+     */
     public void annuler() {
         if (statut == EtatReservation.ANNULEE) {
             throw new IllegalStateException("La réservation " + numReservation + " est déjà annulée");
         }
+        if (!bons.isEmpty()) {
+            throw new IllegalStateException("La réservation " + numReservation
+                    + " a donné lieu à un bon de travail : elle ne peut plus être annulée (RG26)");
+        }
         this.statut = EtatReservation.ANNULEE;
+    }
+
+    // ---------- Bons de travail (RG31) ----------
+
+    public List<BonTravail> getBons() {
+        return Collections.unmodifiableList(bons);
+    }
+
+    /**
+     * Associe un bon à cette réservation (maintien de l'association bidirectionnelle). Appelée par
+     * {@link BonTravail#rattacherReservation(Reservation)}, qui contrôle la cohérence (RG26, RG32).
+     */
+    public void ajouterBon(BonTravail bon) {
+        if (bon == null) {
+            throw new IllegalArgumentException("Le bon de travail est obligatoire");
+        }
+        if (!this.equals(bon.getReservation())) {
+            throw new IllegalArgumentException("Le bon " + bon.getNumBon() + " n'est pas rattaché à cette réservation");
+        }
+        if (bons.stream().noneMatch(b -> b == bon || b.equals(bon))) {
+            bons.add(bon);
+        }
+    }
+
+    /** Retire un bon de cette réservation. Appelée par {@link BonTravail#detacherReservation()}. */
+    public void retirerBon(BonTravail bon) {
+        if (bon == null) {
+            throw new IllegalArgumentException("Le bon de travail est obligatoire");
+        }
+        if (this.equals(bon.getReservation())) {
+            throw new IllegalArgumentException("Le bon " + bon.getNumBon() + " est encore rattaché à cette réservation");
+        }
+        bons.removeIf(b -> b == bon || b.equals(bon));
     }
 
     /** Modifie le créneau d'une réservation encore au statut {@link EtatReservation#DEMANDEE} (RG21). */
