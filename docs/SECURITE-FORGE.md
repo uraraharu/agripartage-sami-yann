@@ -74,91 +74,115 @@ Les PR ouvertes par Dependabot sont soumises aux règles de `main` : approbation
 - **Secret Protection activé :** GitHub analyse le dépôt en continu pour y détecter des secrets (clés d'API, jetons, mots de passe).
 - **Push protection : On.** Un push qui contient un secret reconnu est **bloqué** avant même d'arriver sur le dépôt.
 
-## 6. CI 
+## 6. Intégration continue (CI)
 
-# À quoi sert une CI
- 
-**CI = Intégration Continue** (*Continuous Integration*). C'est un processus automatique qui, à chaque modification du code, compile le projet et lance les tests, sans que personne ait à le faire à la main.
- 
-## Où elle est configurée
- 
-Dans ce projet, la CI est définie par un fichier YAML :
- 
-```
-.github/workflows/blank.yml
-```
+### À quoi sert une CI
 
-Ce fichier est versionné avec le code dans le dépôt Git. GitHub le lit automatiquement et exécute les jobs sur ses serveurs (les *runners*, ici `ubuntu-latest`). Les résultats apparaissent :
- 
-- dans l'onglet **Actions** du dépôt ;
-- directement dans la page de la **pull request**, avec une coche verte ✅ ou une croix rouge ❌.
-### Exemple de configuration (uniquement sur les pull requests)
- 
+**CI = intégration continue** (*Continuous Integration*). À chaque modification proposée, un serveur compile le projet et lance tous les tests automatiquement, sans que personne ait à le faire à la main. Le résultat est affiché sur la pull request : une coche verte ✅ ou une croix rouge ❌.
+
+### Où elle est configurée
+
+La CI est un workflow **GitHub Actions** défini dans [`.github/workflows/blank.yml`](../.github/workflows/blank.yml). Le fichier est versionné avec le code. GitHub le lit et exécute le job sur ses propres machines (*runners*, ici `ubuntu-latest`). Les résultats apparaissent dans l'onglet **Actions** du dépôt et sur chaque pull request.
+
 ```yaml
-# This is a basic workflow to help you get started with Actions
-
 name: CI
 
-# Controls when the workflow will run
+# Compile et teste le projet à chaque push et pull request vers main.
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-permissions: 
+permissions:
   contents: read
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
+  # Garder le nom « build » : c'est le nom du check affiché sur les pull requests.
   build:
-    # The type of runner that the job will run on
     runs-on: ubuntu-latest
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+      - name: Récupérer le code
+        uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      # Java 21 imposé par le pom.xml ; le cache Maven évite de retélécharger
+      # toutes les dépendances à chaque exécution (erreurs 429 de Maven Central).
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
 
-      # Runs a set of commands using the runners shell
-      - name: Build and verify with Maven
-        run: mvn -B verify
-        
-          echo Add other actions to build,
-          echo test, and deploy your project.
+      - name: Compiler et tester
+        run: mvn -B -ntp verify
 ```
- 
-## Ce contre quoi elle protège
- 
-- **Le code qui ne compile pas** : une erreur de syntaxe ou une dépendance manquante est détectée avant le merge.
-- **Les régressions** : si une modification casse une fonctionnalité existante, les tests échouent et le signalent.
-- **Le « ça marche sur ma machine »** : le build tourne dans un environnement propre et identique à chaque fois (même JDK, même OS), pas sur le poste d'un développeur avec sa configuration particulière.
-- **Les oublis humains** : on peut oublier de lancer les tests avant de pousser. La CI le fait systématiquement.
-- **Une branche `main` cassée** : c'est le bénéfice principal. Une `main` qui reste toujours saine, c'est une base fiable pour toute l'équipe et pour les déploiements.
-- **Les problèmes d'intégration** : plusieurs personnes modifient le code en parallèle, la CI vérifie que les changements fonctionnent bien ensemble.
-## Ce qu'elle ne protège pas
- 
-- Si les **tests sont insuffisants**, la CI passera au vert même avec des bugs : elle ne vérifie que ce que les tests vérifient.
-- Elle **ne bloque rien par défaut** : une PR avec une CI rouge peut quand même être mergée.
- 
-## Dans ce projet concrètement
- 
-La commande `mvn -B verify` fait :
- 
-1. compilation du code ;
-2. exécution des tests unitaires ;
-3. packaging et tests d'intégration éventuels.
-Si l'une de ces étapes échoue, le job est marqué en échec et la PR est signalée comme non valide.
- 
-## Capture d'un push direct refusé sur main
 
-![Test refusé sur main](ss-20261202-173129.png)
+### Ce que fait chaque partie
+
+| Élément | Rôle |
+|---|---|
+| `on: pull_request` (vers `main`) | La CI tourne sur chaque pull request, **avant** la fusion : c'est là qu'elle protège `main`. |
+| `on: push` (sur `main`) | Elle tourne aussi après chaque fusion, pour vérifier que `main` reste vert une fois les changements combinés. |
+| `workflow_dispatch` | Permet de relancer la CI à la main depuis l'onglet Actions. |
+| `permissions: contents: read` | Le jeton fourni au workflow peut seulement **lire** le dépôt : un workflow compromis ou une action tierce malveillante ne peut ni pousser du code, ni modifier les issues ou les releases (principe du moindre privilège). |
+| `runs-on: ubuntu-latest` | Machine neuve et identique à chaque exécution : pas de « ça marche sur mon poste ». |
+| `actions/checkout@v4` | Récupère le code de la branche à vérifier. |
+| `actions/setup-java@v4` (Temurin 21) | Installe le JDK 21 exigé par le `pom.xml` (`<java.version>21</java.version>`). |
+| `cache: maven` | Garde les dépendances Maven entre deux exécutions : build plus rapide (environ 30 s) et moins de requêtes vers Maven Central, qui répondait par des erreurs 429 (trop de requêtes) avant l'ajout du cache. |
+| `mvn -B -ntp verify` | Compile, lance tous les tests et construit le jar. `-B` : mode non interactif ; `-ntp` : n'affiche pas la progression des téléchargements (journal lisible). |
+
+### Ce que vérifie `mvn verify` dans ce projet
+
+1. **Compilation** du code et des tests (Java 21).
+2. **Tous les tests JUnit 5** (plus de 500 au 16/12/2026), dont :
+   - les tests unitaires des entités (règles de gestion RGxx, invariants) ;
+   - les tests des services avec Mockito ;
+   - les tests des controllers REST (`@WebMvcTest`) ;
+   - les tests de persistance (`@DataJpaTest`), sur une base **H2 en mémoire** (configuration [`src/test/resources/application.properties`](../src/test/resources/application.properties)). La CI n'a donc besoin d'aucune base PostgreSQL ni d'aucun mot de passe.
+3. **Packaging** du jar Spring Boot.
+
+Si une étape échoue, le job `build` est marqué en échec et la pull request affiche une croix rouge.
+
+### Sécurité de la CI elle-même
+
+- **Aucun secret** n'est utilisé ni nécessaire : les tests tournent sur H2. Les vraies informations de connexion PostgreSQL sont lues dans des variables d'environnement (`DB_URL`, `DB_USER`, `DB_PASSWORD`, voir [`src/main/resources/application.properties`](../src/main/resources/application.properties)) et ne sont jamais dans le dépôt ; [`.env.example`](../.env.example) ne donne que le modèle de `DB_USER` et `DB_PASSWORD`.
+- **Jeton en lecture seule** (`permissions: contents: read`), voir le tableau ci-dessus.
+- **Pull requests venant d'un fork** : GitHub ne transmet pas les secrets du dépôt aux workflows déclenchés par `pull_request` depuis un fork, et le jeton reste en lecture seule. Un contributeur extérieur ne peut donc pas utiliser la CI pour voler un secret.
+- **Actions tenues à jour** : Dependabot (section 4) surveille l'écosystème `github-actions` et propose chaque semaine une PR quand `actions/checkout` ou `actions/setup-java` ont une nouvelle version.
+- Les actions sont référencées par une **version majeure** (`@v4`), pas par un commit précis (SHA). C'est plus simple à maintenir, mais une action compromise sur cette version serait exécutée. L'épinglage par SHA serait plus sûr ; il n'est pas fait ici car les deux actions sont officielles (GitHub) et le jeton est en lecture seule.
+
+### Ce contre quoi elle protège
+
+- **Le code qui ne compile pas** : erreur de syntaxe, import manquant, dépendance absente.
+- **Les régressions** : une modification qui casse une règle de gestion déjà testée fait échouer les tests.
+- **Le « ça marche sur ma machine »** : environnement propre et identique à chaque fois (même JDK, même OS).
+- **Les oublis** : on peut oublier de lancer `mvn test` avant de pousser ; la CI le fait toujours.
+- **Les problèmes d'intégration** : deux développeurs modifient le code en parallèle ; la CI vérifie le résultat combiné.
+
+### Ce contre quoi elle ne protège pas
+
+- **Des tests insuffisants** : la CI ne vérifie que ce que les tests vérifient. Une règle non testée peut être fausse avec une CI verte.
+- **Les failles de sécurité du code** : la CI ne fait pas d'analyse de sécurité (pas de CodeQL ni d'OWASP Dependency-Check). Les dépendances vulnérables sont signalées par Dependabot (section 4), pas par la CI.
+- **Une fusion malgré une CI rouge** : voir le point suivant.
+
+### Lien avec le ruleset : état réel au 16/12/2026
+
+Le ruleset `main` (section 2) contient bien la règle **Require status checks to pass**, mais sa **liste de checks exigés est vide**. Vérification avec l'API GitHub :
+
+```
+gh api repos/uraraharu/agripartage-sami-yann/rulesets/28578121
+→ "type": "required_status_checks", "required_status_checks": []
+```
+
+Conséquence : la règle n'exige aucun check. **Une pull request dont la CI est rouge peut aujourd'hui être fusionnée** ; seule l'approbation obligatoire (section 2) peut l'empêcher. Jusqu'ici, toutes les exécutions récentes de la CI sont vertes : la faille n'a pas eu d'effet.
+
+**Correction à faire** (par un administrateur du dépôt) : *Settings → Rules → Rulesets → main → Require status checks to pass → Add checks* : ajouter le check **`build`** (nom du job du workflow, à ne pas renommer). La CI deviendra alors bloquante : le bouton de fusion restera grisé tant que `build` n'est pas vert.
+
+### Capture : push direct refusé sur `main`
+
+Le ruleset (sections 1 et 2) refuse tout push direct sur `main` : tout passe par une pull request, donc par la CI.
+
+![Push direct refusé sur main](ss-20261202-173129.png)
