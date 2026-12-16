@@ -1,0 +1,97 @@
+package fr.lns.agripartage.intervention;
+
+import fr.lns.agripartage.bontravail.BonTravail;
+import fr.lns.agripartage.bontravail.BonTravailRepository;
+import fr.lns.agripartage.categorie.Categorie;
+import fr.lns.agripartage.categorie.CategorieRepository;
+import fr.lns.agripartage.categorie.UniteFacturation;
+import fr.lns.agripartage.exploitation.Exploitation;
+import fr.lns.agripartage.exploitation.ExploitationRepository;
+import fr.lns.agripartage.exploitation.FormeJuridique;
+import fr.lns.agripartage.materiel.Automoteur;
+import fr.lns.agripartage.materiel.MaterielRepository;
+import fr.lns.agripartage.personne.Personne;
+import fr.lns.agripartage.personne.PersonneRepository;
+import fr.lns.agripartage.salarie.Poste;
+import fr.lns.agripartage.salarie.Salarie;
+import fr.lns.agripartage.salarie.SalarieRepository;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DataJpaTest
+class InterventionRepositoryTest {
+
+    @Autowired
+    private InterventionRepository repository;
+
+    @Autowired
+    private ExploitationRepository exploitationRepository;
+
+    @Autowired
+    private PersonneRepository personneRepository;
+
+    @Autowired
+    private CategorieRepository categorieRepository;
+
+    @Autowired
+    private MaterielRepository materielRepository;
+
+    @Autowired
+    private SalarieRepository salarieRepository;
+
+    @Autowired
+    private BonTravailRepository bonTravailRepository;
+
+    @Autowired
+    private TestEntityManager entityManager;
+
+    @Test
+    @DisplayName("une réparation après casse est persistée avec son matériel, son salarié et son bon (RG38 à RG41)")
+    void persistance_reparationCasse_relueAvecLiens() {
+        Exploitation gaec = exploitationRepository.saveAndFlush(new Exploitation(
+                "81234567800019", "GAEC des Trois Chênes", FormeJuridique.GAEC,
+                LocalDate.of(2020, 3, 15), 3));
+        Personne paul = personneRepository.saveAndFlush(new Personne("Faure", "Paul", gaec));
+        Personne jean = personneRepository.saveAndFlush(new Personne("Peyrat", "Jean", gaec));
+        Categorie cat = categorieRepository.saveAndFlush(new Categorie("Moissonneuse", UniteFacturation.HECTARE));
+        Automoteur moi = materielRepository.saveAndFlush(new Automoteur(
+                "MOI-01", "Moissonneuse", cat, paul, 300, new BigDecimal("2314.5")));
+        Salarie kevin = new Salarie("S03", "Faure", "Kévin", Poste.MECANICIEN_ATELIER);
+        kevin.ajouterTauxHoraire(2026, new BigDecimal("28.00"));
+        kevin = salarieRepository.saveAndFlush(kevin);
+        BonTravail bon = bonTravailRepository.saveAndFlush(new BonTravail(
+                "0412", moi, jean, LocalDate.of(2026, 8, 14),
+                new BigDecimal("18.5"), new BigDecimal("2314.5"), new BigDecimal("2323.0")));
+
+        Intervention casse = new Intervention(
+                "A-2026-087", moi, kevin, LocalDate.of(2026, 8, 16),
+                TypeIntervention.REPARATION_CASSE, new BigDecimal("3.5"), bon, new BigDecimal("150.00"));
+        casse.setDescription("Remplacement courroie batteur");
+        repository.saveAndFlush(casse);
+        entityManager.clear();
+
+        Intervention relue = repository.findAvecDetailsByNumFicheAtelier("A-2026-087").orElseThrow();
+        assertThat(relue.getMateriel().getNumInventaire()).isEqualTo("MOI-01");
+        assertThat(relue.getSalarie().getMatricule()).isEqualTo("S03");
+        assertThat(relue.getBonTravail().getNumBon()).isEqualTo("0412");
+        assertThat(relue.getMontantFranchise()).isEqualByComparingTo("150.00");
+        assertThat(relue.coutMainOeuvre()).isEqualByComparingTo("98.00");
+
+        List<Intervention> parMateriel = repository
+                .findByMaterielNumInventaireOrderByDateInterventionAscNumFicheAtelierAsc("MOI-01");
+        assertThat(parMateriel).extracting(Intervention::getNumFicheAtelier).containsExactly("A-2026-087");
+
+        List<Intervention> parBon = repository
+                .findByBonTravailNumBonOrderByDateInterventionAscNumFicheAtelierAsc("0412");
+        assertThat(parBon).extracting(Intervention::getNumFicheAtelier).containsExactly("A-2026-087");
+    }
+}
