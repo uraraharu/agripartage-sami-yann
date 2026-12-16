@@ -2,6 +2,7 @@ package fr.lns.agripartage.materiel;
 
 import fr.lns.agripartage.categorie.Categorie;
 import fr.lns.agripartage.personne.Personne;
+import fr.lns.agripartage.reservation.Reservation;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
 import jakarta.persistence.Entity;
@@ -13,10 +14,14 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -77,6 +82,10 @@ public abstract class Materiel {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "id_personne", nullable = false)
     private Personne responsable;
+
+    /** RG20, RG25 : réservations portant sur ce matériel. */
+    @OneToMany(mappedBy = "materiel")
+    private final List<Reservation> reservations = new ArrayList<>();
 
     /** Constructeur réservé à JPA. */
     protected Materiel() {
@@ -253,6 +262,25 @@ public abstract class Materiel {
         }
         Integer idResponsable = responsable.getId();
         return idResponsable != null && idResponsable.equals(personne.getId());
+    }
+
+    // ---------- Réservations (RG20, RG25) ----------
+
+    public List<Reservation> getReservations() {
+        return Collections.unmodifiableList(reservations);
+    }
+
+    /** Associe une réservation à ce matériel (maintien de l'association bidirectionnelle). */
+    public void ajouterReservation(Reservation reservation) {
+        if (reservation == null) {
+            throw new IllegalArgumentException("La réservation est obligatoire");
+        }
+        if (!this.equals(reservation.getMateriel())) {
+            throw new IllegalArgumentException("La réservation ne porte pas sur ce matériel");
+        }
+        if (reservations.stream().noneMatch(r -> r == reservation || r.equals(reservation))) {
+            reservations.add(reservation);
+        }
     }
 
     // ---------- État ----------
