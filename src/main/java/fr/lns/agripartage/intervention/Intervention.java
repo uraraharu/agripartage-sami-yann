@@ -1,0 +1,330 @@
+package fr.lns.agripartage.intervention;
+
+import fr.lns.agripartage.bontravail.BonTravail;
+import fr.lns.agripartage.materiel.Materiel;
+import fr.lns.agripartage.salarie.Salarie;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+/**
+ * Intervention d'atelier (fiche d'atelier) réalisée par un salarié sur un matériel (RG38 à RG41).
+ * <p>
+ * Une réparation après casse est obligatoirement rattachée au bon de travail pendant lequel la casse a eu lieu
+ * (RG40) et entraîne une franchise à la charge de l'exploitation (RG41). Inversement, un entretien préventif
+ * ou une réparation de panne ne comporte ni bon de travail ni franchise.
+ */
+@Entity
+@Table(name = "intervention")
+public class Intervention {
+
+    private static final Pattern FORMAT_NUM_FICHE = Pattern.compile("A-\\d{4}-\\d{3}");
+    private static final int LONGUEUR_NUM_FICHE = 10;
+    private static final int LONGUEUR_MAX_DESCRIPTION = 500;
+    private static final int DECIMALES = 2;
+    private static final BigDecimal DUREE_MAX = new BigDecimal("999.99");
+    private static final BigDecimal FRANCHISE_MAX = new BigDecimal("999999.99");
+
+    @Id
+    @Column(name = "num_fiche_atelier", length = LONGUEUR_NUM_FICHE, nullable = false, unique = true,
+            updatable = false)
+    private String numFicheAtelier;
+
+    @Column(name = "date_intervention", nullable = false)
+    private LocalDate dateIntervention;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type_intervention", length = 25, nullable = false)
+    private TypeIntervention type;
+
+    @Column(name = "duree_intervention_h", nullable = false, precision = 5, scale = DECIMALES)
+    private BigDecimal dureeHeures;
+
+    @Column(name = "description_intervention", length = LONGUEUR_MAX_DESCRIPTION)
+    private String description;
+
+    /** RG41 : renseigné uniquement lorsque {@link #type} vaut {@link TypeIntervention#REPARATION_CASSE}. */
+    @Column(name = "montant_franchise", precision = 8, scale = DECIMALES)
+    private BigDecimal montantFranchise;
+
+    /** RG38 : une intervention porte sur un seul matériel. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "num_inventaire", nullable = false, updatable = false)
+    private Materiel materiel;
+
+    /** RG38 : une intervention est effectuée par un seul salarié. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "matricule", nullable = false)
+    private Salarie salarie;
+
+    /** RG40 : renseigné uniquement pour une réparation après casse. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "num_bon")
+    private BonTravail bonTravail;
+
+    /** Constructeur réservé à JPA. */
+    protected Intervention() {
+    }
+
+    /**
+     * Crée une intervention sans bon de travail ni franchise (entretien préventif ou réparation de panne).
+     *
+     * @throws IllegalArgumentException si une donnée obligatoire ou le type est invalide (ex. casse sans bon)
+     */
+    public Intervention(String numFicheAtelier, Materiel materiel, Salarie salarie,
+                        LocalDate dateIntervention, TypeIntervention type, BigDecimal dureeHeures) {
+        this(numFicheAtelier, materiel, salarie, dateIntervention, type, dureeHeures, null, null);
+    }
+
+    /**
+     * Crée une intervention d'atelier complète (tous types, y compris réparation après casse).
+     *
+     * @throws IllegalArgumentException si une donnée obligatoire, la durée, la franchise ou la cohérence
+     *                                  casse / bon de travail / franchise est invalide (RG38 à RG41)
+     */
+    public Intervention(String numFicheAtelier, Materiel materiel, Salarie salarie,
+                        LocalDate dateIntervention, TypeIntervention type, BigDecimal dureeHeures,
+                        BonTravail bonTravail, BigDecimal montantFranchise) {
+        String numeroValide = validerNumFiche(numFicheAtelier);
+        Materiel materielValide = validerMateriel(materiel);
+        Salarie salarieValide = validerSalarie(salarie);
+        LocalDate dateValidee = validerDate(dateIntervention);
+        TypeIntervention typeValide = validerType(type);
+        BigDecimal dureeValidee = validerDuree(dureeHeures);
+        BigDecimal franchiseValidee = validerCasseEtFranchise(
+                materielValide, typeValide, bonTravail, montantFranchise);
+
+        this.numFicheAtelier = numeroValide;
+        this.materiel = materielValide;
+        this.salarie = salarieValide;
+        this.dateIntervention = dateValidee;
+        this.type = typeValide;
+        this.dureeHeures = dureeValidee;
+        this.bonTravail = bonTravail;
+        this.montantFranchise = franchiseValidee;
+    }
+
+    // ---------- Validation ----------
+
+    private static String validerNumFiche(String numFiche) {
+        if (numFiche == null || !FORMAT_NUM_FICHE.matcher(numFiche).matches()) {
+            throw new IllegalArgumentException(
+                    "Le numéro de fiche d'atelier doit respecter le format A-AAAA-NNN (ex. A-2026-087) : "
+                            + numFiche);
+        }
+        return numFiche;
+    }
+
+    private static Materiel validerMateriel(Materiel materiel) {
+        if (materiel == null) {
+            throw new IllegalArgumentException("Le matériel de l'intervention est obligatoire (RG38)");
+        }
+        return materiel;
+    }
+
+    private static Salarie validerSalarie(Salarie salarie) {
+        if (salarie == null) {
+            throw new IllegalArgumentException("Le salarié intervenant est obligatoire (RG38)");
+        }
+        return salarie;
+    }
+
+    private static LocalDate validerDate(LocalDate date) {
+        if (date == null) {
+            throw new IllegalArgumentException("La date d'intervention est obligatoire");
+        }
+        return date;
+    }
+
+    private static TypeIntervention validerType(TypeIntervention type) {
+        if (type == null) {
+            throw new IllegalArgumentException("Le type d'intervention est obligatoire (RG39)");
+        }
+        return type;
+    }
+
+    private static BigDecimal validerDuree(BigDecimal duree) {
+        if (duree == null) {
+            throw new IllegalArgumentException("La durée de l'intervention est obligatoire");
+        }
+        if (duree.signum() <= 0) {
+            throw new IllegalArgumentException("La durée de l'intervention doit être strictement positive");
+        }
+        return verifierMontantOuDuree(duree, "La durée de l'intervention", DUREE_MAX);
+    }
+
+    private static BigDecimal validerCasseEtFranchise(Materiel materiel, TypeIntervention type,
+                                                      BonTravail bonTravail, BigDecimal montantFranchise) {
+        if (type != TypeIntervention.REPARATION_CASSE) {
+            if (bonTravail != null || montantFranchise != null) {
+                throw new IllegalArgumentException(
+                        "Le bon de travail et la franchise ne concernent que les réparations après casse (RG40, RG41)");
+            }
+            return null;
+        }
+        if (bonTravail == null) {
+            throw new IllegalArgumentException(
+                    "Une réparation après casse doit être rattachée au bon de travail concerné (RG40)");
+        }
+        if (!materiel.equals(bonTravail.getMateriel())) {
+            throw new IllegalArgumentException("Le bon de travail " + bonTravail.getNumBon()
+                    + " porte sur un autre matériel que l'intervention (RG40)");
+        }
+        if (montantFranchise == null) {
+            throw new IllegalArgumentException(
+                    "Une réparation après casse entraîne une franchise obligatoire (RG41)");
+        }
+        if (montantFranchise.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Le montant de la franchise doit être strictement positif (RG41)");
+        }
+        return verifierMontantOuDuree(montantFranchise, "Le montant de la franchise", FRANCHISE_MAX);
+    }
+
+    private static BigDecimal verifierMontantOuDuree(BigDecimal valeur, String libelle, BigDecimal max) {
+        if (valeur.stripTrailingZeros().scale() > DECIMALES) {
+            throw new IllegalArgumentException(
+                    libelle + " ne doit pas comporter plus de " + DECIMALES + " décimales");
+        }
+        if (valeur.compareTo(max) > 0) {
+            throw new IllegalArgumentException(libelle + " ne doit pas dépasser " + max);
+        }
+        return valeur.setScale(DECIMALES);
+    }
+
+    private static String normaliserDescription(String texte) {
+        if (texte == null || texte.isBlank()) {
+            return null;
+        }
+        String valeur = texte.strip();
+        if (valeur.length() > LONGUEUR_MAX_DESCRIPTION) {
+            throw new IllegalArgumentException(
+                    "La description de l'intervention ne doit pas dépasser "
+                            + LONGUEUR_MAX_DESCRIPTION + " caractères");
+        }
+        return valeur;
+    }
+
+    // ---------- Accesseurs ----------
+
+    public String getNumFicheAtelier() {
+        return numFicheAtelier;
+    }
+
+    public LocalDate getDateIntervention() {
+        return dateIntervention;
+    }
+
+    public TypeIntervention getType() {
+        return type;
+    }
+
+    public BigDecimal getDureeHeures() {
+        return dureeHeures;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    /** Description facultative : null ou blanc efface la valeur. */
+    public void setDescription(String description) {
+        this.description = normaliserDescription(description);
+    }
+
+    public BigDecimal getMontantFranchise() {
+        return montantFranchise;
+    }
+
+    public Materiel getMateriel() {
+        return materiel;
+    }
+
+    public Salarie getSalarie() {
+        return salarie;
+    }
+
+    public BonTravail getBonTravail() {
+        return bonTravail;
+    }
+
+    // ---------- Modification et calcul ----------
+
+    /**
+     * Met à jour atomiquement les informations modifiables de l'intervention (le matériel reste figé).
+     * En cas d'erreur de validation, l'intervention reste inchangée.
+     */
+    public void modifier(Salarie salarie, LocalDate dateIntervention, TypeIntervention type,
+                         BigDecimal dureeHeures, String description,
+                         BonTravail bonTravail, BigDecimal montantFranchise) {
+        Salarie salarieValide = validerSalarie(salarie);
+        LocalDate dateValidee = validerDate(dateIntervention);
+        TypeIntervention typeValide = validerType(type);
+        BigDecimal dureeValidee = validerDuree(dureeHeures);
+        String descriptionValidee = normaliserDescription(description);
+        BigDecimal franchiseValidee = validerCasseEtFranchise(
+                materiel, typeValide, bonTravail, montantFranchise);
+
+        this.salarie = salarieValide;
+        this.dateIntervention = dateValidee;
+        this.type = typeValide;
+        this.dureeHeures = dureeValidee;
+        this.description = descriptionValidee;
+        this.bonTravail = bonTravail;
+        this.montantFranchise = franchiseValidee;
+    }
+
+    /**
+     * Coût de main-d'œuvre de l'intervention : durée × taux horaire du salarié pour l'année de l'intervention.
+     *
+     * @throws IllegalStateException si le salarié n'a pas de taux horaire enregistré pour cette année
+     */
+    public BigDecimal coutMainOeuvre() {
+        BigDecimal taux = salarie.tauxPour(dateIntervention.getYear()).getTauxHoraire();
+        return dureeHeures.multiply(taux).setScale(DECIMALES, RoundingMode.HALF_UP);
+    }
+
+    /** Vrai si le taux horaire du salarié existe pour l'année de l'intervention. */
+    public boolean coutMainOeuvreCalculable() {
+        int annee = dateIntervention.getYear();
+        return salarie.getTauxHoraires().stream().anyMatch(taux -> taux.getAnnee() == annee);
+    }
+
+    // ---------- Identité ----------
+
+    /** Égalité sur le numéro de fiche d'atelier ; l'accesseur reste juste avec un proxy Hibernate. */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Intervention autre)) {
+            return false;
+        }
+        return numFicheAtelier != null && numFicheAtelier.equals(autre.getNumFicheAtelier());
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(numFicheAtelier);
+    }
+
+    @Override
+    public String toString() {
+        return "Intervention{numFicheAtelier='" + numFicheAtelier
+                + "', dateIntervention=" + dateIntervention
+                + ", type=" + type + "}";
+    }
+}
