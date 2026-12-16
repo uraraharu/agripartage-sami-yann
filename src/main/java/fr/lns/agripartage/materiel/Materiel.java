@@ -1,6 +1,7 @@
 package fr.lns.agripartage.materiel;
 
 import fr.lns.agripartage.categorie.Categorie;
+import fr.lns.agripartage.intervention.Intervention;
 import fr.lns.agripartage.personne.Personne;
 import fr.lns.agripartage.reservation.Reservation;
 import jakarta.persistence.Column;
@@ -18,6 +19,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -86,6 +88,10 @@ public abstract class Materiel {
     /** RG20, RG25 : réservations portant sur ce matériel. */
     @OneToMany(mappedBy = "materiel")
     private final List<Reservation> reservations = new ArrayList<>();
+
+    /** RG38 : interventions d'atelier réalisées sur ce matériel. */
+    @OneToMany(mappedBy = "materiel")
+    private final List<Intervention> interventions = new ArrayList<>();
 
     /** Constructeur réservé à JPA. */
     protected Materiel() {
@@ -290,6 +296,46 @@ public abstract class Materiel {
         if (reservations.stream().noneMatch(r -> r == reservation || r.equals(reservation))) {
             reservations.add(reservation);
         }
+    }
+
+    // ---------- Interventions et coût d'entretien (RG38) ----------
+
+    public List<Intervention> getInterventions() {
+        return Collections.unmodifiableList(interventions);
+    }
+
+    /** Associe une intervention à ce matériel (maintien de l'association bidirectionnelle). */
+    public void ajouterIntervention(Intervention intervention) {
+        if (intervention == null) {
+            throw new IllegalArgumentException("L'intervention est obligatoire");
+        }
+        if (!this.equals(intervention.getMateriel())) {
+            throw new IllegalArgumentException("L'intervention ne porte pas sur ce matériel");
+        }
+        if (interventions.stream().noneMatch(i -> i == intervention || i.equals(intervention))) {
+            interventions.add(intervention);
+        }
+    }
+
+    /** Retire une intervention de ce matériel (lors de sa suppression). */
+    public void retirerIntervention(Intervention intervention) {
+        if (intervention != null) {
+            interventions.removeIf(i -> i == intervention || i.equals(intervention));
+        }
+    }
+
+    /**
+     * Coût d'entretien annuel du matériel : somme du coût des pièces et du coût de main-d'œuvre
+     * de toutes les interventions réalisées durant l'année demandée.
+     *
+     * @throws IllegalStateException si le taux horaire d'un salarié intervenant manque pour cette année
+     */
+    public BigDecimal coutEntretien(int annee) {
+        return interventions.stream()
+                .filter(intervention -> intervention.getDateIntervention().getYear() == annee)
+                .map(Intervention::coutTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(DECIMALES_PRIX, RoundingMode.HALF_UP);
     }
 
     // ---------- État ----------

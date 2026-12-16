@@ -9,9 +9,12 @@ import fr.lns.agripartage.exploitation.Exploitation;
 import fr.lns.agripartage.exploitation.ExploitationRepository;
 import fr.lns.agripartage.exploitation.FormeJuridique;
 import fr.lns.agripartage.materiel.Automoteur;
+import fr.lns.agripartage.materiel.Materiel;
 import fr.lns.agripartage.materiel.MaterielRepository;
 import fr.lns.agripartage.personne.Personne;
 import fr.lns.agripartage.personne.PersonneRepository;
+import fr.lns.agripartage.piece.Piece;
+import fr.lns.agripartage.piece.PieceRepository;
 import fr.lns.agripartage.salarie.Poste;
 import fr.lns.agripartage.salarie.Salarie;
 import fr.lns.agripartage.salarie.SalarieRepository;
@@ -50,6 +53,9 @@ class InterventionRepositoryTest {
 
     @Autowired
     private BonTravailRepository bonTravailRepository;
+
+    @Autowired
+    private PieceRepository pieceRepository;
 
     @Autowired
     private TestEntityManager entityManager;
@@ -93,5 +99,45 @@ class InterventionRepositoryTest {
         List<Intervention> parBon = repository
                 .findByBonTravailNumBonOrderByDateInterventionAscNumFicheAtelierAsc("0412");
         assertThat(parBon).extracting(Intervention::getNumFicheAtelier).containsExactly("A-2026-087");
+    }
+
+    @Test
+    @DisplayName("les pièces utilisées sont persistées avec prix figé, stock baissé et coût d'entretien matériel juste (RG42 à RG44)")
+    void persistance_utilisationsPieces_et_coutEntretien() {
+        Exploitation gaec = exploitationRepository.saveAndFlush(new Exploitation(
+                "81234567800019", "GAEC des Trois Chênes", FormeJuridique.GAEC,
+                LocalDate.of(2020, 3, 15), 3));
+        Personne paul = personneRepository.saveAndFlush(new Personne("Faure", "Paul", gaec));
+        Categorie cat = categorieRepository.saveAndFlush(new Categorie("Moissonneuse", UniteFacturation.HECTARE));
+        Automoteur moi = materielRepository.saveAndFlush(new Automoteur(
+                "MOI-01", "Moissonneuse", cat, paul, 300, new BigDecimal("2314.5")));
+        Salarie kevin = new Salarie("S03", "Faure", "Kévin", Poste.MECANICIEN_ATELIER);
+        kevin.ajouterTauxHoraire(2026, new BigDecimal("28.00"));
+        kevin = salarieRepository.saveAndFlush(kevin);
+
+        Piece courroie = pieceRepository.saveAndFlush(new Piece("84455012", "Courroie", new BigDecimal("186.40"), 3));
+        Piece graisse = pieceRepository.saveAndFlush(new Piece("GR-400", "Cartouche graisse", new BigDecimal("9.80"), 10));
+
+        Intervention fiche = new Intervention("A-2026-087", moi, kevin, LocalDate.of(2026, 8, 16),
+                TypeIntervention.ENTRETIEN_PREVENTIF, new BigDecimal("3.5"));
+        fiche.utiliserPiece(courroie, 1);
+        fiche.utiliserPiece(graisse, 2);
+        repository.saveAndFlush(fiche);
+
+        // Changement du prix catalogue après coup (RG43)
+        courroie.setPrixUnitaire(new BigDecimal("220.00"));
+        entityManager.flush();
+        entityManager.clear();
+
+        Intervention relue = repository.findAvecDetailsByNumFicheAtelier("A-2026-087").orElseThrow();
+        assertThat(relue.getUtilisationsPieces()).hasSize(2);
+        assertThat(relue.coutPieces()).isEqualByComparingTo("206.00");
+        assertThat(relue.coutTotal()).isEqualByComparingTo("304.00");
+
+        Piece courroieRelue = pieceRepository.findById("84455012").orElseThrow();
+        assertThat(courroieRelue.getQuantiteStock()).isEqualTo(2);
+
+        Materiel moiRelu = materielRepository.findById("MOI-01").orElseThrow();
+        assertThat(moiRelu.coutEntretien(2026)).isEqualByComparingTo("304.00");
     }
 }

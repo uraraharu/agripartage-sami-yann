@@ -2,7 +2,9 @@ package fr.lns.agripartage.intervention;
 
 import fr.lns.agripartage.bontravail.BonTravail;
 import fr.lns.agripartage.materiel.Materiel;
+import fr.lns.agripartage.piece.Piece;
 import fr.lns.agripartage.salarie.Salarie;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,11 +13,15 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -74,6 +80,10 @@ public class Intervention {
     @JoinColumn(name = "num_bon")
     private BonTravail bonTravail;
 
+    /** RG42 à RG44 : pièces utilisées lors de cette intervention. */
+    @OneToMany(mappedBy = "intervention", cascade = CascadeType.ALL, orphanRemoval = true)
+    private final List<UtilisationPiece> utilisationsPieces = new ArrayList<>();
+
     /** Constructeur réservé à JPA. */
     protected Intervention() {
     }
@@ -115,6 +125,7 @@ public class Intervention {
         this.dureeHeures = dureeValidee;
         this.bonTravail = bonTravail;
         this.montantFranchise = franchiseValidee;
+        materielValide.ajouterIntervention(this);
         if (bonTravail != null) {
             bonTravail.ajouterIntervention(this);
         }
@@ -275,6 +286,88 @@ public class Intervention {
         return bonTravail;
     }
 
+    // ---------- Pièces utilisées (RG42 à RG44) ----------
+
+    public List<UtilisationPiece> getUtilisationsPieces() {
+        return Collections.unmodifiableList(utilisationsPieces);
+    }
+
+    /**
+     * Enregistre l'utilisation d'une pièce sur l'intervention (RG42 à RG44) :
+     * fige le prix unitaire actuel de la pièce et déduit la quantité du stock.
+     *
+     * @throws IllegalArgumentException si la pièce est nulle ou la quantité ≤ 0
+     * @throws IllegalStateException    si la pièce est déjà enregistrée ou le stock est insuffisant
+     */
+    public UtilisationPiece utiliserPiece(Piece piece, int quantite) {
+        if (piece == null) {
+            throw new IllegalArgumentException("La pièce est obligatoire (RG42)");
+        }
+        int quantiteValidee = UtilisationPiece.validerQuantite(quantite);
+        if (chercherUtilisation(piece) != null) {
+            throw new IllegalStateException("La pièce " + piece.getRefFournisseur()
+                    + " est déjà enregistrée sur l'intervention " + numFicheAtelier);
+        }
+        piece.preleverStock(quantiteValidee);
+        UtilisationPiece utilisation = new UtilisationPiece(this, piece, quantiteValidee, piece.getPrixUnitaire());
+        utilisationsPieces.add(utilisation);
+        return utilisation;
+    }
+
+    /**
+     * Modifie la quantité utilisée d'une pièce déjà enregistrée et ajuste son stock en conséquence (RG42, RG44).
+     * Le prix unitaire figé au jour de l'intervention reste inchangé (RG43).
+     */
+    public UtilisationPiece modifierQuantitePiece(Piece piece, int nouvelleQuantite) {
+        if (piece == null) {
+            throw new IllegalArgumentException("La pièce est obligatoire (RG42)");
+        }
+        int quantiteValidee = UtilisationPiece.validerQuantite(nouvelleQuantite);
+        UtilisationPiece utilisation = exigerUtilisation(piece);
+        int ecart = quantiteValidee - utilisation.getQuantiteUtilisee();
+        if (ecart > 0) {
+            piece.preleverStock(ecart);
+        } else if (ecart < 0) {
+            piece.reapprovisionner(-ecart);
+        }
+        utilisation.setQuantiteUtilisee(quantiteValidee);
+        return utilisation;
+    }
+
+    /** Retire une pièce de l'intervention et restitue la quantité prélevée au stock (RG44). */
+    public void retirerPiece(Piece piece) {
+        if (piece == null) {
+            throw new IllegalArgumentException("La pièce est obligatoire (RG42)");
+        }
+        UtilisationPiece utilisation = exigerUtilisation(piece);
+        piece.reapprovisionner(utilisation.getQuantiteUtilisee());
+        utilisationsPieces.remove(utilisation);
+    }
+
+    /** Restitue au stock toutes les pièces consommées (avant suppression de l'intervention). */
+    public void retirerToutesLesPieces() {
+        for (UtilisationPiece utilisation : utilisationsPieces) {
+            utilisation.getPiece().reapprovisionner(utilisation.getQuantiteUtilisee());
+        }
+        utilisationsPieces.clear();
+    }
+
+    private UtilisationPiece chercherUtilisation(Piece piece) {
+        return utilisationsPieces.stream()
+                .filter(u -> u.getPiece().equals(piece))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private UtilisationPiece exigerUtilisation(Piece piece) {
+        UtilisationPiece utilisation = chercherUtilisation(piece);
+        if (utilisation == null) {
+            throw new IllegalArgumentException("La pièce " + piece.getRefFournisseur()
+                    + " n'est pas utilisée sur l'intervention " + numFicheAtelier);
+        }
+        return utilisation;
+    }
+
     // ---------- Modification et calcul ----------
 
     /**
@@ -332,6 +425,14 @@ public class Intervention {
         return un == null ? autre == null : autre != null && un.compareTo(autre) == 0;
     }
 
+    /** Coût des pièces consommées lors de l'intervention : Σ (quantité × prix figé). */
+    public BigDecimal coutPieces() {
+        return utilisationsPieces.stream()
+                .map(UtilisationPiece::sousTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(DECIMALES, RoundingMode.HALF_UP);
+    }
+
     /**
      * Coût de main-d'œuvre de l'intervention : durée × taux horaire du salarié pour l'année de l'intervention.
      *
@@ -346,6 +447,15 @@ public class Intervention {
     public boolean coutMainOeuvreCalculable() {
         int annee = dateIntervention.getYear();
         return salarie.getTauxHoraires().stream().anyMatch(taux -> taux.getAnnee() == annee);
+    }
+
+    /**
+     * Coût total de l'intervention (pièces + main-d'œuvre).
+     *
+     * @throws IllegalStateException si le taux horaire du salarié manque pour cette année
+     */
+    public BigDecimal coutTotal() {
+        return coutPieces().add(coutMainOeuvre());
     }
 
     // ---------- Identité ----------

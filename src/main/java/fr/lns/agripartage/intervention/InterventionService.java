@@ -6,6 +6,8 @@ import fr.lns.agripartage.commun.Identifiants;
 import fr.lns.agripartage.commun.RessourceIntrouvableException;
 import fr.lns.agripartage.materiel.Materiel;
 import fr.lns.agripartage.materiel.MaterielRepository;
+import fr.lns.agripartage.piece.Piece;
+import fr.lns.agripartage.piece.PieceService;
 import fr.lns.agripartage.salarie.Salarie;
 import fr.lns.agripartage.salarie.SalarieService;
 import org.springframework.data.domain.Sort;
@@ -15,8 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Cas d'utilisation des interventions d'atelier. Les règles métier (RG38 à RG41) sont portées par
- * {@link Intervention} ; le service charge les entités liées, orchestre et contrôle l'unicité de la fiche.
+ * Cas d'utilisation des interventions d'atelier et des pièces consommées. Les règles métier (RG38 à RG44)
+ * sont portées par {@link Intervention}, {@link UtilisationPiece} et {@link Piece}.
  */
 @Service
 @Transactional(readOnly = true)
@@ -28,15 +30,18 @@ public class InterventionService {
     private final MaterielRepository materielRepository;
     private final SalarieService salarieService;
     private final BonTravailService bonTravailService;
+    private final PieceService pieceService;
 
     public InterventionService(InterventionRepository repository,
                                MaterielRepository materielRepository,
                                SalarieService salarieService,
-                               BonTravailService bonTravailService) {
+                               BonTravailService bonTravailService,
+                               PieceService pieceService) {
         this.repository = repository;
         this.materielRepository = materielRepository;
         this.salarieService = salarieService;
         this.bonTravailService = bonTravailService;
+        this.pieceService = pieceService;
     }
 
     public List<Intervention> lister() {
@@ -53,7 +58,7 @@ public class InterventionService {
         return preparer(chargerIntervention(numFicheAtelier));
     }
 
-    /** {@code coutMainOeuvre} du DTO est ignoré (calculé). */
+    /** {@code coutPieces}, {@code coutMainOeuvre} et {@code coutTotal} du DTO sont ignorés (calculés). */
     @Transactional
     public Intervention creer(InterventionDTO donnees) {
         Materiel materiel = chargerMateriel(donnees.numInventaireMateriel());
@@ -73,7 +78,7 @@ public class InterventionService {
 
     /**
      * Met à jour une intervention. Le numéro de fiche de l'URL fait foi ; le matériel est figé (409 si différent).
-     * {@code coutMainOeuvre} du DTO est ignoré (calculé).
+     * {@code coutPieces}, {@code coutMainOeuvre} et {@code coutTotal} du DTO sont ignorés (calculés).
      */
     @Transactional
     public Intervention modifier(String numFicheAtelier, InterventionDTO donnees) {
@@ -91,7 +96,61 @@ public class InterventionService {
     public void supprimer(String numFicheAtelier) {
         Intervention intervention = chargerIntervention(numFicheAtelier);
         intervention.detacherDuBon();
+        intervention.retirerToutesLesPieces();
+        intervention.getMateriel().retirerIntervention(intervention);
         repository.delete(intervention);
+    }
+
+    // ---------- Pièces utilisées (RG42 à RG44) ----------
+
+    public List<UtilisationPiece> listerPieces(String numFicheAtelier) {
+        return chargerIntervention(numFicheAtelier).getUtilisationsPieces();
+    }
+
+    public UtilisationPiece trouverPiece(String numFicheAtelier, String refFournisseur) {
+        Intervention intervention = chargerIntervention(numFicheAtelier);
+        return intervention.getUtilisationsPieces().stream()
+                .filter(u -> u.getPiece().getRefFournisseur().equals(refFournisseur))
+                .findFirst()
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "La pièce " + refFournisseur + " n'est pas utilisée sur l'intervention " + numFicheAtelier));
+    }
+
+    /**
+     * Enregistre l'utilisation d'une pièce sur l'intervention (RG42 à RG44).
+     * {@code libellePiece}, {@code prixUnitaireApplique} et {@code sousTotal} du DTO sont ignorés :
+     * le prix est copié depuis le catalogue de la pièce au moment de l'ajout.
+     */
+    @Transactional
+    public UtilisationPiece ajouterPiece(String numFicheAtelier, UtilisationPieceDTO donnees) {
+        String ref = exigerRefFournisseur(donnees.refFournisseur());
+        int quantite = exigerQuantite(donnees.quantiteUtilisee());
+        Intervention intervention = chargerIntervention(numFicheAtelier);
+        Piece piece = pieceService.trouver(ref);
+        return intervention.utiliserPiece(piece, quantite);
+    }
+
+    /**
+     * Modifie la quantité utilisée d'une pièce sur l'intervention et ajuste son stock (RG42 à RG44).
+     * Le prix unitaire figé lors de l'ajout reste inchangé.
+     */
+    @Transactional
+    public UtilisationPiece modifierQuantitePiece(String numFicheAtelier, String refFournisseur,
+                                                  UtilisationPieceDTO donnees) {
+        Identifiants.verifierCoherence("La référence fournisseur", refFournisseur, donnees.refFournisseur());
+        int quantite = exigerQuantite(donnees.quantiteUtilisee());
+        Intervention intervention = chargerIntervention(numFicheAtelier);
+        Piece piece = pieceService.trouver(refFournisseur);
+        verifierPiecePresente(intervention, numFicheAtelier, refFournisseur);
+        return intervention.modifierQuantitePiece(piece, quantite);
+    }
+
+    @Transactional
+    public void retirerPiece(String numFicheAtelier, String refFournisseur) {
+        Intervention intervention = chargerIntervention(numFicheAtelier);
+        Piece piece = pieceService.trouver(refFournisseur);
+        verifierPiecePresente(intervention, numFicheAtelier, refFournisseur);
+        intervention.retirerPiece(piece);
     }
 
     // ---------- Chargements ----------
@@ -124,6 +183,30 @@ public class InterventionService {
         return numero != null ? bonTravailService.trouver(numero) : null;
     }
 
+    private static void verifierPiecePresente(Intervention intervention, String numFiche, String refFournisseur) {
+        boolean presente = intervention.getUtilisationsPieces().stream()
+                .anyMatch(u -> u.getPiece().getRefFournisseur().equals(refFournisseur));
+        if (!presente) {
+            throw new RessourceIntrouvableException(
+                    "La pièce " + refFournisseur + " n'est pas utilisée sur l'intervention " + numFiche);
+        }
+    }
+
+    private static String exigerRefFournisseur(String refFournisseur) {
+        String valeur = normaliser(refFournisseur);
+        if (valeur == null) {
+            throw new IllegalArgumentException("La référence fournisseur de la pièce est obligatoire (RG42)");
+        }
+        return valeur;
+    }
+
+    private static int exigerQuantite(Integer quantite) {
+        if (quantite == null) {
+            throw new IllegalArgumentException("La quantité utilisée est obligatoire (RG42)");
+        }
+        return quantite;
+    }
+
     private static void verifierMaterielInchange(Intervention intervention, String numInventaireDemande) {
         String demande = normaliser(numInventaireDemande);
         if (demande != null && !demande.equals(intervention.getMateriel().getNumInventaire())) {
@@ -135,8 +218,9 @@ public class InterventionService {
         return (valeur == null || valeur.isBlank()) ? null : valeur.strip();
     }
 
-    /** Initialise les taux horaires du salarié dans la transaction pour le calcul de main-d'œuvre en DTO. */
+    /** Initialise les pièces et taux horaires du salarié dans la transaction pour le calcul des coûts en DTO. */
     private static Intervention preparer(Intervention intervention) {
+        intervention.coutPieces();
         intervention.coutMainOeuvreCalculable();
         return intervention;
     }
