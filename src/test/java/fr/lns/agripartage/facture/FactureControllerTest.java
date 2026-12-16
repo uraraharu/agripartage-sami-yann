@@ -134,6 +134,52 @@ class FactureControllerTest {
     }
 
     @Test
+    @DisplayName("POST /generation génère la facture du mois : 201 avec l'en-tête Location")
+    void generer_renvoie201() throws Exception {
+        when(service.genererFactureMensuelle("81234567800019", YearMonth.of(2026, 8), LocalDate.of(2026, 9, 5)))
+                .thenReturn(facture());
+
+        mvc.perform(post("/api/factures/generation")
+                        .param("siret", "81234567800019")
+                        .param("mois", "2026-08")
+                        .param("dateEmission", "2026-09-05"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/factures/2026-0214"))
+                .andExpect(jsonPath("$.moisFacture").value("2026-08"))
+                .andExpect(jsonPath("$.totalHT").value(138.00));
+    }
+
+    @Test
+    @DisplayName("POST /generation sans date d'émission laisse le service prendre la date du jour")
+    void generer_sansDateEmission_transmetNull() throws Exception {
+        when(service.genererFactureMensuelle("81234567800019", YearMonth.of(2026, 8), null)).thenReturn(facture());
+
+        mvc.perform(post("/api/factures/generation").param("siret", "81234567800019").param("mois", "2026-08"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("POST /generation sans mois ou avec un mois illisible renvoie 400")
+    void generer_moisAbsentOuIllisible_renvoie400() throws Exception {
+        mvc.perform(post("/api/factures/generation").param("siret", "81234567800019"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/factures/generation").param("siret", "81234567800019").param("mois", "août"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /generation d'un mois déjà facturé renvoie 409")
+    void generer_moisDejaFacture_renvoie409() throws Exception {
+        when(service.genererFactureMensuelle("81234567800019", YearMonth.of(2026, 8), null)).thenThrow(
+                new IllegalStateException("L'exploitation 81234567800019 a déjà une facture pour le mois 2026-08 (RG45)"));
+
+        mvc.perform(post("/api/factures/generation").param("siret", "81234567800019").param("mois", "2026-08"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("L'exploitation 81234567800019 a déjà une facture pour le mois 2026-08 (RG45)"));
+    }
+
+    @Test
     @DisplayName("PUT /paiement enregistre le paiement et renvoie la facture payée")
     void enregistrerPaiement_renvoie200() throws Exception {
         Facture payee = facture();

@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -39,6 +40,8 @@ public class Facture {
     private static final Pattern FORMAT_NUM_FACTURE = Pattern.compile("(\\d{4})-(\\d{4})");
     private static final int LONGUEUR_NUM_FACTURE = 9;
     private static final String NUMERO_ANNUEL_INTERDIT = "0000";
+    private static final int NUMERO_ANNUEL_MAX = 9999;
+    private static final String FORMAT_NUMERO = "%04d-%04d";
     /** RG51 : taux de TVA en pourcentage, enregistré sur la facture pour pouvoir la recalculer plus tard. */
     static final BigDecimal TAUX_TVA = new BigDecimal("20.00");
     private static final BigDecimal CENT = new BigDecimal("100");
@@ -101,6 +104,34 @@ public class Facture {
         this.moisFacture = moisFacture;
         this.dateEmission = dateEmission;
         this.tauxTva = TAUX_TVA;
+    }
+
+    // ---------- Numérotation (RG48) ----------
+
+    /**
+     * Numéro de la prochaine facture émise une année donnée : 0001 pour la première facture de l'année, puis le
+     * dernier numéro de cette année plus un (RG48 : numérotation remise à 0001 chaque année).
+     *
+     * @param annee                  année d'émission
+     * @param dernierNumeroDeLAnnee  plus grand numéro déjà attribué cette année, ou null s'il n'y en a pas
+     * @throws IllegalArgumentException si le dernier numéro n'a pas le format AAAA-NNNN ou n'est pas de cette année
+     * @throws IllegalStateException    si les 9999 numéros de l'année sont épuisés
+     */
+    public static String numeroSuivant(int annee, String dernierNumeroDeLAnnee) {
+        if (dernierNumeroDeLAnnee == null) {
+            return String.format(FORMAT_NUMERO, annee, 1);
+        }
+        Matcher correspondance = FORMAT_NUM_FACTURE.matcher(dernierNumeroDeLAnnee);
+        if (!correspondance.matches() || Integer.parseInt(correspondance.group(1)) != annee) {
+            throw new IllegalArgumentException(
+                    "Le dernier numéro " + dernierNumeroDeLAnnee + " n'est pas un numéro de facture de " + annee);
+        }
+        int dernier = Integer.parseInt(correspondance.group(2));
+        if (dernier >= NUMERO_ANNUEL_MAX) {
+            throw new IllegalStateException(
+                    "Les numéros de facture de " + annee + " sont épuisés (" + dernierNumeroDeLAnnee + ")");
+        }
+        return String.format(FORMAT_NUMERO, annee, dernier + 1);
     }
 
     // ---------- Validation ----------

@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
 
@@ -59,6 +60,25 @@ public class BonTravailService {
 
     public BonTravail trouver(String numBon) {
         return preparer(chargerBon(numBon));
+    }
+
+    /**
+     * Bons d'une exploitation datés du mois indiqué et pas encore facturés (RG45, RG46), triés par date puis
+     * numéro : ce sont les bons de la facture mensuelle.
+     *
+     * @throws IllegalArgumentException si le SIRET ou le mois est absent
+     */
+    public List<BonTravail> listerAFacturer(String siret, YearMonth mois) {
+        if (siret == null || siret.isBlank()) {
+            throw new IllegalArgumentException("Le SIRET de l'exploitation est obligatoire");
+        }
+        if (mois == null) {
+            throw new IllegalArgumentException("Le mois est obligatoire");
+        }
+        List<BonTravail> bons = repository
+                .findByRedacteurExploitationSiretAndDateBonBetweenAndFactureIsNullOrderByDateBonAscNumBonAsc(
+                        siret.strip(), mois.atDay(1), mois.atEndOfMonth());
+        return preparer(bons);
     }
 
     /** {@code heuresMoteur} et {@code montantHT} du DTO sont ignorés (calculés). */

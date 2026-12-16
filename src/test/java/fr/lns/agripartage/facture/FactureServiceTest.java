@@ -211,6 +211,77 @@ class FactureServiceTest {
         }
     }
 
+    @Nested
+    @DisplayName("Génération de la facture mensuelle")
+    class Generation {
+
+        @Test
+        @DisplayName("la facture reprend tous les bons à facturer du mois, sous le numéro suivant de l'année")
+        void generer_bonsDuMois_numeroSuivant() {
+            when(exploitationService.trouver(SIRET)).thenReturn(gaec);
+            when(bonTravailService.listerAFacturer(SIRET, AOUT_2026)).thenReturn(List.of(bon0398, bon0399));
+            when(repository.findTopByNumFactureStartingWithOrderByNumFactureDesc("2026-"))
+                    .thenReturn(Optional.of(new Facture("2026-0213", gaec, YearMonth.of(2026, 7), EMISSION)));
+            when(repository.save(any(Facture.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            Facture facture = service.genererFactureMensuelle(SIRET, AOUT_2026, EMISSION);
+
+            assertThat(facture.getNumFacture()).isEqualTo("2026-0214");
+            assertThat(facture.getMoisFacture()).isEqualTo(AOUT_2026);
+            assertThat(facture.getDateEmission()).isEqualTo(EMISSION);
+            assertThat(facture.getBons()).containsExactly(bon0398, bon0399);
+            assertThat(facture.totalHT()).isEqualByComparingTo("184.00");
+        }
+
+        @Test
+        @DisplayName("sans facture dans l'année d'émission, la numérotation repart à 0001")
+        void generer_premiereFactureDeLAnnee_numero0001() {
+            when(exploitationService.trouver(SIRET)).thenReturn(gaec);
+            when(bonTravailService.listerAFacturer(SIRET, AOUT_2026)).thenReturn(List.of(bon0398));
+            when(repository.findTopByNumFactureStartingWithOrderByNumFactureDesc("2026-")).thenReturn(Optional.empty());
+            when(repository.save(any(Facture.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            Facture facture = service.genererFactureMensuelle(SIRET, AOUT_2026, EMISSION);
+
+            assertThat(facture.getNumFacture()).isEqualTo("2026-0001");
+        }
+
+        @Test
+        @DisplayName("sans bon à facturer, aucune facture n'est créée")
+        void generer_aucunBon_leveException() {
+            when(exploitationService.trouver(SIRET)).thenReturn(gaec);
+            when(bonTravailService.listerAFacturer(SIRET, AOUT_2026)).thenReturn(List.of());
+
+            assertThatThrownBy(() -> service.genererFactureMensuelle(SIRET, AOUT_2026, EMISSION))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("Aucun bon à facturer pour l'exploitation 81234567800019 en 2026-08");
+            verify(repository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("une deuxième facture pour le même mois est refusée (RG45)")
+        void generer_moisDejaFacture_leveException() {
+            when(exploitationService.trouver(SIRET)).thenReturn(gaec);
+            when(repository.existsByExploitationSiretAndMoisFacture(SIRET, AOUT_2026)).thenReturn(true);
+
+            assertThatThrownBy(() -> service.genererFactureMensuelle(SIRET, AOUT_2026, EMISSION))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("L'exploitation 81234567800019 a déjà une facture pour le mois 2026-08 (RG45)");
+            verify(bonTravailService, never()).listerAFacturer(any(), any());
+            verify(repository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("le mois est obligatoire")
+        void generer_sansMois_leveException() {
+            when(exploitationService.trouver(SIRET)).thenReturn(gaec);
+
+            assertThatThrownBy(() -> service.genererFactureMensuelle(SIRET, null, EMISSION))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Le mois à facturer est obligatoire (RG45)");
+        }
+    }
+
     @Test
     @DisplayName("enregistrerPaiement marque la facture payée (RG52)")
     void enregistrerPaiement_facturePayee() {
