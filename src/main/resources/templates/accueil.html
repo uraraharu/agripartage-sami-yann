@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Accueil')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
+<main id="contenu">
+    <h1>AgriPartage</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+    <p>Gestion du matériel partagé de la CUMA : adhérents, parc, réservations, bons de travail, atelier et facturation.</p>
+    <p>Choisissez une rubrique dans le menu.</p>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
