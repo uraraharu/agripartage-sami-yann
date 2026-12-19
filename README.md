@@ -22,7 +22,10 @@ Le projet couvre la modélisation métier, une **API REST** complète (Lot 1), e
 - **Bases de données** : PostgreSQL 16 (exécution / Docker), H2 en mémoire (tests automatisés).
 - **API & tests** : SpringDoc OpenAPI / Swagger UI, JUnit 5, AssertJ, Mockito, Maven.
 
-Le code est organisé en **MVC par feature** sous `src/main/java/fr/lns/agripartage/` (`exploitation`, `personne`, `categorie`, `materiel`, `salarie`, `piece`, `reservation`, `bontravail`, `intervention`, `facture`, plus `commun` pour les exceptions et la gestion centralisée des erreurs REST). Chaque feature regroupe ses entités JPA (porteuses des invariants et règles métier), son DTO `record`, son `Repository`, son `Service` et son `Controller` REST sous `/api/...`.
+Le code est séparé en deux couches sous `src/main/java/fr/lns/agripartage/`, chacune organisée en **MVC par feature** :
+
+- **`api/`** : modèle et API REST (`exploitation`, `personne`, `categorie`, `materiel`, `salarie`, `piece`, `reservation`, `bontravail`, `intervention`, `facture`, plus `commun` pour les exceptions et la gestion centralisée des erreurs REST). Chaque feature regroupe ses entités JPA (porteuses des invariants et règles métier), son DTO `record`, son `Repository`, son `Service` et son `Controller` REST sous `/api/...`.
+- **`web/`** : interface Thymeleaf, cliente HTTP de l'API (jamais d'accès direct aux services). `web/commun` fournit le client commun, la traduction des erreurs de l'API et la mise en page ; l'URL de l'API se règle avec la variable d'environnement `API_URL` (par défaut `http://localhost:8080`).
 
 ### Justification du choix de la stratégie `@Inheritance`
 

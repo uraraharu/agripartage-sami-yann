@@ -1,0 +1,110 @@
+/* Feuille de style commune de l'interface AgriPartage (tâche W1). */
+
+:root {
+    --vert: #2f6b3a;
+    --vert-fonce: #1f4a27;
+    --fond: #f6f7f4;
+    --texte: #1d1d1b;
+    --bordure: #c9cfc4;
+    --succes-fond: #e3f1e5;
+    --erreur-fond: #fbe4e2;
+    --erreur-texte: #8a1c12;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    color: var(--texte);
+    background: var(--fond);
+}
+
+/* ---------- En-tête et navigation ---------- */
+
+.entete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 2rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--vert);
+    color: #fff;
+}
+
+.entete a { color: #fff; text-decoration: none; }
+.entete a:hover, .entete a:focus-visible { text-decoration: underline; }
+
+.marque { font-size: 1.25rem; font-weight: 700; }
+
+.entete nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.entete nav a.actif { font-weight: 700; border-bottom: 2px solid #fff; }
+
+.lien-evitement {
+    position: absolute;
+    left: -9999px;
+}
+.lien-evitement:focus { left: 1rem; top: 0.5rem; background: var(--vert-fonce); padding: 0.25rem 0.5rem; }
+
+/* ---------- Contenu ---------- */
+
+main {
+    flex: 1;
+    width: 100%;
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+}
+
+h1 { color: var(--vert-fonce); }
+
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { padding: 0.5rem 0.75rem; border: 1px solid var(--bordure); text-align: left; }
+th { background: #e8ebe4; }
+td.montant { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Formulaires ---------- */
+
+form .champ { display: flex; flex-direction: column; margin-bottom: 1rem; max-width: 32rem; }
+label { font-weight: 600; }
+input, select, textarea { padding: 0.4rem; border: 1px solid var(--bordure); border-radius: 4px; font: inherit; }
+
+button, .bouton {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 4px;
+    background: var(--vert);
+    color: #fff;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+button:hover, .bouton:hover { background: var(--vert-fonce); }
+
+/* ---------- Messages ---------- */
+
+.message { padding: 0.75rem 1rem; border-radius: 4px; border-left: 4px solid; }
+.message-succes { background: var(--succes-fond); border-color: var(--vert); }
+.message-erreur { background: var(--erreur-fond); border-color: var(--erreur-texte); color: var(--erreur-texte); }
+
+/* ---------- Pied de page ---------- */
+
+.pied {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--bordure);
+    font-size: 0.875rem;
+    text-align: center;
+}

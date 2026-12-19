@@ -9,31 +9,42 @@ Stack : Java 21, Spring Boot, Spring Data JPA (`jakarta.persistence`), PostgreSQ
 
 ## Architecture : MVC par feature
 
-Le code est organisé **par feature** (un package par concept métier), et non par couche technique. Chaque feature regroupe ses propres classes, nommées `<Feature><Rôle>` :
+Le code est séparé en **deux couches**, chacune dans sa racine : `api` (modèle + API REST) et `web` (écrans Thymeleaf, client de l'API). Dans chaque couche, il est organisé **par feature** (un package par concept métier), et non par couche technique. Chaque feature regroupe ses propres classes, nommées `<Feature><Rôle>` :
 
 ```
 src/main/java/fr/lns/agripartage/
-├── commun/
-│   ├── RessourceIntrouvableException.java
-│   ├── ErreurReponse.java              ← DTO d'erreur (statut, message)
-│   ├── GestionnaireErreurs.java        ← @RestControllerAdvice
-│   └── Identifiants.java               ← verifierCoherence(URL / corps) en modification
-├── reservation/
-│   ├── Reservation.java                ← entité JPA (modèle + règles métier)
-│   ├── EtatReservation.java            ← énumération propre à la feature
-│   ├── ReservationDTO.java             ← DTO unique entrée/sortie (record + depuis(entité))
-│   ├── ReservationRepository.java      ← interface Spring Data JPA
-│   ├── ReservationService.java         ← cas d'utilisation, transactions
-│   └── ReservationController.java      ← point d'entrée REST
-├── facture/
-│   ├── Facture.java
-│   ├── FactureDTO.java
-│   ├── FactureRepository.java
-│   ├── FactureService.java
-│   └── FactureController.java
-└── ...
-src/test/java/fr/lns/agripartage/<feature>/<Classe>Test.java   ← même package que la classe testée
+├── AgripartageApplication.java
+├── api/                                ← couche API : ne dépend jamais de web
+│   ├── commun/
+│   │   ├── RessourceIntrouvableException.java
+│   │   ├── ErreurReponse.java          ← DTO d'erreur (statut, message)
+│   │   ├── GestionnaireErreurs.java    ← @RestControllerAdvice
+│   │   └── Identifiants.java           ← verifierCoherence(URL / corps) en modification
+│   ├── reservation/
+│   │   ├── Reservation.java            ← entité JPA (modèle + règles métier)
+│   │   ├── EtatReservation.java        ← énumération propre à la feature
+│   │   ├── ReservationDTO.java         ← DTO unique entrée/sortie (record + depuis(entité))
+│   │   ├── ReservationRepository.java  ← interface Spring Data JPA
+│   │   ├── ReservationService.java     ← cas d'utilisation, transactions
+│   │   └── ReservationController.java  ← point d'entrée REST
+│   └── ...
+└── web/                                ← couche web : client HTTP de l'API
+    ├── commun/                         ← socle W1
+    │   ├── ClientApiConfiguration.java ← RestClient commun (URL agripartage.api.url, erreurs traduites)
+    │   ├── TraducteurErreursApi.java   ← ErreurReponse 4xx → ErreurApiException (message tel quel), 5xx → message générique
+    │   ├── ErreurApiException.java
+    │   ├── GestionnaireErreursVue.java ← @ControllerAdvice : page « erreur » (4xx même statut, 5xx → 502, injoignable → 503)
+    │   ├── MessagesVue.java            ← noms des attributs messageErreur / messageSucces
+    │   └── AccueilVueController.java
+    ├── reservation/
+    │   ├── ReservationClientApi.java   ← appels /api/reservations via le RestClient commun
+    │   └── ReservationVueController.java
+    └── ...
+src/main/resources/templates/           ← gabarits web : fragments/ (mise-en-page, messages), <feature>/
+src/test/java/fr/lns/agripartage/{api,web}/<feature>/<Classe>Test.java   ← même package que la classe testée
 ```
+
+La couche `web` n'utilise de la couche `api` que les DTO et `ErreurReponse` (contrat JSON) ; jamais un Service, un Repository ni une entité.
 
 Flux d'une requête : `JSON → FeatureDTO → Controller → Service → Entité (validation) → Repository` puis `Entité → FeatureDTO.depuis(...) → JSON`.
 
@@ -101,7 +112,7 @@ Flux d'une requête : `JSON → FeatureDTO → Controller → Service → Entit�
 - Une modification refusée laisse l'objet inchangé (valider avant d'affecter).
 
 ### 6. Style du projet
-Pour les entités, suivre la forme de [Exploitation.java](../../src/main/java/fr/lns/agripartage/exploitation/Exploitation.java) : constantes en tête, sections commentées `// ---------- Validation ----------`, `// ---------- Accesseurs ----------`, `// ---------- Identité ----------`, Javadoc citant la règle de gestion (`RGxx`) quand elle existe.
+Pour les entités, suivre la forme de [Exploitation.java](../../src/main/java/fr/lns/agripartage/api/exploitation/Exploitation.java) : constantes en tête, sections commentées `// ---------- Validation ----------`, `// ---------- Accesseurs ----------`, `// ---------- Identité ----------`, Javadoc citant la règle de gestion (`RGxx`) quand elle existe.
 
 ## Règles métier à coder (sujet, section 3.3)
 
@@ -136,19 +147,21 @@ Cocher une case quand le chantier est terminé et vérifié (tests verts, journa
 La couche web est un **client de l'API REST** : elle n'appelle ni les Services ni les Repositories, uniquement les endpoints `/api/<features>` en HTTP. Flux : `Navigateur → <Feature>VueController → <Feature>ClientApi → HTTP /api/<features> → <Feature>Controller → Service → Entité`.
 
 - [x] Ajouter `spring-boot-starter-thymeleaf` au `pom.xml` (fait le 2026-12-09)
-- [ ] URL de base de l'API dans `application.properties` (ex. `agripartage.api.url=${API_URL:http://localhost:8080}`), jamais en dur
-- [ ] `<Feature>ClientApi` (`@Component`) dans chaque feature : appels `RestClient` vers `/api/<features>` (lister, trouver, créer, modifier, supprimer), échange de `<Feature>DTO`
-- [ ] Traduction des erreurs de l'API : corps `ErreurReponse` (400 / 404 / 409) converti en exception lisible par la couche web, message affiché tel quel dans la page
-- [ ] `<Feature>VueController` (`@Controller`) dans chaque feature : ne dépend que de `<Feature>ClientApi` ; schéma POST → redirection → GET après une écriture réussie
-- [ ] Gabarits dans `src/main/resources/templates/<feature>/` : liste, détail, formulaire de création / modification
-- [ ] Formulaires liés au `<Feature>DTO` ; en cas d'erreur 400 / 409, formulaire réaffiché avec les valeurs saisies et le message de l'API
-- [ ] Mise en page commune (fragments : en-tête, navigation, pied de page)
-- [ ] Tests : `@RestClientTest` + `MockRestServiceServer` pour chaque `ClientApi` (requêtes émises, erreurs traduites) ; `@WebMvcTest` pour chaque `VueController` avec le client simulé (nom de vue, attributs du modèle, redirections, message d'erreur)
+- [x] Séparer les couches : `fr.lns.agripartage.api.<feature>` et `fr.lns.agripartage.web.<feature>` (fait le 2026-12-17, W1)
+- [x] URL de base de l'API dans `application.properties` : `agripartage.api.url=${API_URL:http://localhost:8080}`, contrôlée au démarrage (`ApiProprietes`) ; délais `spring.http.client.connect-timeout` / `read-timeout` (W1)
+- [x] Client HTTP commun : bean `RestClient` de `web.commun.ClientApiConfiguration`, à injecter dans chaque `<Feature>ClientApi` ; chemins relatifs `/api/...` (W1)
+- [x] Traduction des erreurs de l'API : `ErreurReponse` 4xx → `ErreurApiException` (statut + message tel quel), 5xx → message générique ; page `erreur` pour les erreurs non traitées, API injoignable → 503 (W1)
+- [x] Mise en page commune : `templates/fragments/mise-en-page.html` (`tete(titre)`, `entete(rubrique)`, `pied`), `fragments/messages.html`, `static/css/agripartage.css` (W1)
+- [ ] `<Feature>ClientApi` (`@Component`, dans `web.<feature>`) : appels du `RestClient` commun vers `/api/<features>` (lister, trouver, créer, modifier, supprimer), échange de `<Feature>DTO`
+- [ ] `<Feature>VueController` (`@Controller`, dans `web.<feature>`) : ne dépend que de `<Feature>ClientApi` ; schéma POST → redirection → GET après une écriture réussie, confirmation en attribut flash `MessagesVue.SUCCES`
+- [ ] Gabarits dans `src/main/resources/templates/<feature>/` : liste, détail, formulaire de création / modification ; URL des écrans = celles de la navigation (`/exploitations`, `/salaries`, `/categories`, `/materiels`, `/reservations`, `/bons-travail`, `/interventions`, `/factures`)
+- [ ] Formulaires liés au `<Feature>DTO` ; en cas d'`ErreurApiException` 400 / 409, formulaire réaffiché avec les valeurs saisies et le message dans `MessagesVue.ERREUR`
+- [ ] Tests : `@RestClientTest(<Feature>ClientApi.class)` + `@Import(ClientApiConfiguration.class)` + `MockRestServiceServer` pour chaque `ClientApi` (requêtes émises, erreurs traduites) ; `@WebMvcTest` pour chaque `VueController` avec le client simulé (nom de vue, attributs du modèle, redirections, message d'erreur)
 
 ## Méthode de travail
 
 1. **Lire l'existant** avant d'écrire : features voisines, énumérations, `docs/analyse` (dictionnaire de données, règles RGxx), tests existants, `pom.xml` (vérifier que les starters nécessaires — ex. `spring-boot-starter-web` pour un Controller — sont présents ; sinon le signaler au lieu de l'ajouter sans accord).
-2. **TDD** : écrire d'abord le test JUnit 5 dans `src/test/java/fr/lns/agripartage/<feature>/<Classe>Test.java` (style AssertJ, classes `@Nested` + `@DisplayName` en français, noms `methode_situation_resultat`, `assertThatThrownBy(...).isInstanceOf(...).hasMessage(...)`). Couvrir chaque règle : cas nominal, cas limites (égalité des dates, quantité 0, compteurs égaux…), cas refusés, et vérifier qu'une modification refusée ne change rien.
+2. **TDD** : écrire d'abord le test JUnit 5 dans `src/test/java/fr/lns/agripartage/api/<feature>/<Classe>Test.java` (style AssertJ, classes `@Nested` + `@DisplayName` en français, noms `methode_situation_resultat`, `assertThatThrownBy(...).isInstanceOf(...).hasMessage(...)`). Couvrir chaque règle : cas nominal, cas limites (égalité des dates, quantité 0, compteurs égaux…), cas refusés, et vérifier qu'une modification refusée ne change rien.
    - Entité : tests unitaires purs (sans Spring).
    - Repository : `@DataJpaTest` (H2) pour les requêtes personnalisées.
    - Service : tests unitaires avec repositories simulés (Mockito) ou `@DataJpaTest` + service.

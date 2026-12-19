@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<!--
+  Messages affichés en haut d'une page (noms des attributs : fr.lns.agripartage.web.commun.MessagesVue).
+    messageSucces : confirmation, attribut flash posé avant la redirection ;
+    messageErreur : message de l'API (ErreurReponse), affiché tel quel (échappé par th:text).
+-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="messages" class="messages">
+    <p th:if="${messageSucces}" class="message message-succes" role="status" th:text="${messageSucces}"></p>
+    <p th:if="${messageErreur}" class="message message-erreur" role="alert" th:text="${messageErreur}"></p>
+</div>
+</body>
+</html>

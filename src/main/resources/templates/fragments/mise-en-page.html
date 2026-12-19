@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!--
+  Mise en page commune (tâche W1). Utilisation dans une page :
+    <head th:replace="~{fragments/mise-en-page :: tete('Matériel')}"></head>
+    <header th:replace="~{fragments/mise-en-page :: entete('materiels')}"></header>
+    <main> ... <div th:replace="~{fragments/messages :: messages}"></div> ... </main>
+    <footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+  Le paramètre de « entete » est la rubrique active de la navigation (null pour aucune).
+-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+
+<head th:fragment="tete(titre)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${titre} + ' – AgriPartage'">AgriPartage</title>
+    <link rel="stylesheet" th:href="@{/css/agripartage.css}">
+</head>
+
+<body>
+
+<header th:fragment="entete(rubrique)" class="entete">
+    <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+    <a class="marque" th:href="@{/}">AgriPartage</a>
+    <nav aria-label="Navigation principale">
+        <ul>
+            <li><a th:href="@{/exploitations}" th:classappend="${rubrique == 'exploitations'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'exploitations'} ? 'page'">Exploitations</a></li>
+            <li><a th:href="@{/salaries}" th:classappend="${rubrique == 'salaries'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'salaries'} ? 'page'">Salariés</a></li>
+            <li><a th:href="@{/categories}" th:classappend="${rubrique == 'categories'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'categories'} ? 'page'">Catégories et tarifs</a></li>
+            <li><a th:href="@{/materiels}" th:classappend="${rubrique == 'materiels'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'materiels'} ? 'page'">Matériel</a></li>
+            <li><a th:href="@{/reservations}" th:classappend="${rubrique == 'reservations'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'reservations'} ? 'page'">Réservations</a></li>
+            <li><a th:href="@{/bons-travail}" th:classappend="${rubrique == 'bons-travail'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'bons-travail'} ? 'page'">Bons de travail</a></li>
+            <li><a th:href="@{/interventions}" th:classappend="${rubrique == 'interventions'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'interventions'} ? 'page'">Atelier</a></li>
+            <li><a th:href="@{/factures}" th:classappend="${rubrique == 'factures'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'factures'} ? 'page'">Facturation</a></li>
+        </ul>
+    </nav>
+</header>
+
+<footer th:fragment="pied" class="pied">
+    <p>AgriPartage – gestion du matériel partagé de la CUMA</p>
+</footer>
+
+</body>
+</html>
