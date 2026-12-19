@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Facturation')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('factures')}"></header>
+<main id="contenu">
+    <div class="titre-page">
+        <h1 th:text="${statut != null and statut.name() == 'EN_RETARD'} ? 'Factures en retard' : 'Factures'">Factures</h1>
+        <a class="bouton" th:href="@{/factures/generation}">Générer la facture du mois</a>
+    </div>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <nav class="onglets" aria-label="Filtre rapide">
+        <a th:href="@{/factures}" th:classappend="${statut == null} ? 'actif'">Toutes</a>
+        <a th:href="@{/factures(statut='EN_RETARD')}"
+           th:classappend="${statut != null and statut.name() == 'EN_RETARD'} ? 'actif'">
+            En retard <span class="compteur" th:text="${nbEnRetard}">0</span>
+        </a>
+    </nav>
+
+    <form class="filtres" method="get" th:action="@{/factures}">
+        <div class="champ">
+            <label for="siret">Exploitation</label>
+            <select id="siret" name="siret">
+                <option value="">Toutes les exploitations</option>
+                <option th:each="e : ${exploitations}" th:value="${e.siret}" th:text="${e.raisonSociale}"
+                        th:selected="${e.siret == siret}">GAEC</option>
+            </select>
+        </div>
+        <div class="champ">
+            <label for="statut">Statut</label>
+            <select id="statut" name="statut">
+                <option value="">Tous les statuts</option>
+                <option th:each="s : ${statuts}" th:value="${s.name()}" th:text="${s.libelle}"
+                        th:selected="${s == statut}">émise</option>
+            </select>
+        </div>
+        <button type="submit">Filtrer</button>
+    </form>
+
+    <p th:if="${#lists.isEmpty(lignes)}" class="vide">Aucune facture ne correspond à ces critères.</p>
+
+    <table th:unless="${#lists.isEmpty(lignes)}">
+        <caption class="visually-hidden">Liste des factures</caption>
+        <thead>
+        <tr>
+            <th scope="col">Numéro</th>
+            <th scope="col">Exploitation</th>
+            <th scope="col">Mois</th>
+            <th scope="col">Émission</th>
+            <th scope="col">Échéance</th>
+            <th scope="col" class="montant">Total TTC</th>
+            <th scope="col">Statut</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="ligne : ${lignes}" th:with="f=${ligne.facture}">
+            <td><a th:href="@{/factures/{num}(num=${f.numFacture})}" th:text="${f.numFacture}">2026-0214</a></td>
+            <td th:text="${ligne.raisonSociale}">GAEC des Trois Chênes</td>
+            <td th:text="${#temporals.format(f.moisFacture, 'MMMM yyyy')}">août 2026</td>
+            <td th:text="${#temporals.format(f.dateEmission, 'dd/MM/yyyy')}">05/09/2026</td>
+            <td th:text="${#temporals.format(f.dateEcheance, 'dd/MM/yyyy')}">05/10/2026</td>
+            <td class="montant" th:insert="~{fragments/format :: montant(${f.totalTTC})}"></td>
+            <td>
+                <span class="statut" th:classappend="'statut-' + ${#strings.toLowerCase(f.statut.name())}"
+                      th:text="${f.statut.libelle}">émise</span>
+                <span th:if="${ligne.joursRetard > 0}" class="retard"
+                      th:text="${ligne.joursRetard} + ' j'">12 j</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

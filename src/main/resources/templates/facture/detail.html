@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Facture ' + ${facture.numFacture})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('factures')}"></header>
+<main id="contenu">
+    <p class="fil"><a th:href="@{/factures}">Factures</a> › <span th:text="${facture.numFacture}">2026-0214</span></p>
+    <div class="titre-page">
+        <h1>Facture <span th:text="${facture.numFacture}">2026-0214</span></h1>
+        <span class="statut statut-grand" th:classappend="'statut-' + ${#strings.toLowerCase(facture.statut.name())}"
+              th:text="${facture.statut.libelle}">émise</span>
+    </div>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <p th:if="${joursRetard > 0}" class="message message-alerte" role="status">
+        Non payée, échéance dépassée depuis <strong th:text="${joursRetard} + ' jour' + (${joursRetard} > 1 ? 's' : '')">12 jours</strong>.
+    </p>
+
+    <dl class="fiche">
+        <dt>Exploitation</dt>
+        <dd><span th:text="${exploitation.raisonSociale}">GAEC des Trois Chênes</span>
+            <span class="secondaire" th:text="'SIRET ' + ${exploitation.siret}">SIRET</span></dd>
+        <dt>Adresse</dt>
+        <dd th:text="${exploitation.adresse}">Adresse</dd>
+        <dt>Mois facturé</dt>
+        <dd th:text="${#temporals.format(facture.moisFacture, 'MMMM yyyy')}">août 2026</dd>
+        <dt>Émise le</dt>
+        <dd th:text="${#temporals.format(facture.dateEmission, 'dd/MM/yyyy')}">05/09/2026</dd>
+        <dt>Échéance</dt>
+        <dd th:text="${#temporals.format(facture.dateEcheance, 'dd/MM/yyyy')}">05/10/2026</dd>
+        <dt th:if="${facture.datePaiement != null}">Payée le</dt>
+        <dd th:if="${facture.datePaiement != null}"
+            th:text="${#temporals.format(facture.datePaiement, 'dd/MM/yyyy')}">20/09/2026</dd>
+    </dl>
+
+    <h2>Bons de travail</h2>
+    <table>
+        <caption class="visually-hidden">Bons de travail facturés</caption>
+        <thead>
+        <tr>
+            <th scope="col">Bon</th>
+            <th scope="col">Date</th>
+            <th scope="col">Matériel</th>
+            <th scope="col">Commune</th>
+            <th scope="col" class="montant">Quantité</th>
+            <th scope="col" class="montant">Heures chauffeur</th>
+            <th scope="col" class="montant">Montant HT</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="bon : ${bons}">
+            <td th:text="${bon.numBon}">0412</td>
+            <td th:text="${#temporals.format(bon.dateBon, 'dd/MM/yyyy')}">14/08/2026</td>
+            <td th:text="${bon.numInventaireMateriel}">MOI-01</td>
+            <td th:text="${bon.communeTravail}">Commune</td>
+            <td class="montant" th:text="${#numbers.formatDecimal(bon.quantiteRealisee, 1, 'WHITESPACE', 2, 'COMMA')}">18,50</td>
+            <td class="montant" th:text="${bon.heuresChauffeur == null} ? '–' : ${#numbers.formatDecimal(bon.heuresChauffeur, 1, 'WHITESPACE', 2, 'COMMA')}">–</td>
+            <td class="montant" th:insert="~{fragments/format :: montant(${bon.montantHT})}"></td>
+        </tr>
+        </tbody>
+        <tfoot>
+        <tr>
+            <th scope="row" colspan="6">Total des bons HT</th>
+            <td class="montant" th:insert="~{fragments/format :: montant(${facture.totalBonsHT})}"></td>
+        </tr>
+        <tr>
+            <th scope="row" colspan="6">Franchises de casse</th>
+            <td class="montant" th:insert="~{fragments/format :: montant(${facture.totalFranchises})}"></td>
+        </tr>
+        <tr>
+            <th scope="row" colspan="6">Total HT</th>
+            <td class="montant" th:insert="~{fragments/format :: montant(${facture.totalHT})}"></td>
+        </tr>
+        <tr>
+            <th scope="row" colspan="6" th:text="'TVA ' + ${#numbers.formatDecimal(facture.tauxTva, 1, 'WHITESPACE', 0, 'COMMA')} + ' %'">TVA 20 %</th>
+            <td class="montant" th:insert="~{fragments/format :: montant(${facture.montantTva})}"></td>
+        </tr>
+        <tr class="total">
+            <th scope="row" colspan="6">Total TTC</th>
+            <td class="montant" th:insert="~{fragments/format :: montant(${facture.totalTTC})}"></td>
+        </tr>
+        </tfoot>
+    </table>
+
+    <section th:if="${facture.datePaiement == null}" class="encart" aria-labelledby="titre-paiement">
+        <h2 id="titre-paiement">Enregistrer le paiement</h2>
+        <form method="post" th:action="@{/factures/{num}/paiement(num=${facture.numFacture})}" th:object="${paiement}">
+            <div class="champ">
+                <label for="datePaiement">Date de paiement</label>
+                <input id="datePaiement" type="date" th:field="*{datePaiement}" required>
+            </div>
+            <button type="submit">Enregistrer le paiement</button>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
