@@ -230,6 +230,30 @@ class MaterielServiceTest {
         }
 
         @Test
+        @DisplayName("une immatriculation déjà celle d'un autre automoteur est refusée avec un message clair (RG10)")
+        void modifier_immatriculationEnDouble_refusee() {
+            service.creer(automoteur("MOI-01", "AB-123-CD"));
+            service.creer(automoteur("MOI-02", null));
+            entityManager.flush();
+
+            assertThatThrownBy(() -> service.modifier("MOI-02", automoteur("MOI-02", "ab-123-cd")))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("L'immatriculation AB-123-CD est déjà celle d'un autre automoteur (RG10)");
+        }
+
+        @Test
+        @DisplayName("un automoteur peut garder sa propre immatriculation en modification")
+        void modifier_memeImmatriculation_acceptee() {
+            service.creer(automoteur("MOI-01", "AB-123-CD"));
+            entityManager.flush();
+
+            Materiel materiel = service.modifier("MOI-01", automoteur("MOI-01", "AB-123-CD"));
+            entityManager.flush();
+
+            assertThat(((Automoteur) materiel).getImmatriculation()).isEqualTo("AB-123-CD");
+        }
+
+        @Test
         @DisplayName("un compteur inférieur au compteur actuel est refusé (RG15)")
         void modifier_compteurEnBaisse_refuse() {
             service.creer(automoteur("MOI-01", null));
