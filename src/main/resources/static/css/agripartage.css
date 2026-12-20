@@ -139,6 +139,13 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     margin-top: 1rem;
 }
 
+.actions-tableau {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+}
+
 .bouton-secondaire {
     background: #5b6357;
 }
@@ -159,6 +166,8 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     border-radius: 999px;
     font-size: 0.85rem;
     font-weight: 600;
+    background: var(--succes-fond);
+    color: var(--vert-fonce);
 }
 
 .badge-demandee { background: #fff3cd; color: #7a5800; }
