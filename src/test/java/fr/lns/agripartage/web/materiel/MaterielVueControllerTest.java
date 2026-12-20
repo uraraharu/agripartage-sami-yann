@@ -173,7 +173,8 @@ class MaterielVueControllerTest {
                 .andExpect(content().string(containsString("1 420,50 €")))
                 .andExpect(content().string(containsString("AB-123-CD")))
                 .andExpect(content().string(containsString("250 000,00 € HT")))
-                .andExpect(content().string(containsString("Changer l'état")));
+                .andExpect(content().string(containsString("Changer l'état")))
+                .andExpect(content().string(containsString("/bons-travail/nouveau?numInventaire=MOI-01")));
     }
 
     @Test
@@ -199,6 +200,7 @@ class MaterielVueControllerTest {
 
         mvc.perform(get("/materiels/MOI-01"))
                 .andExpect(content().string(not(containsString("Enregistrer l'état"))))
+                .andExpect(content().string(not(containsString("/bons-travail/nouveau"))))
                 .andExpect(content().string(containsString("Matériel réformé")));
     }
 
