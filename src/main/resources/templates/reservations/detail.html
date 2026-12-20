@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Réservation ' + ${reservation.numReservation()})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('reservations')}"></header>
+<main id="contenu">
+    <h1 th:text="'Réservation ' + ${reservation.numReservation()}">Réservation R-0387</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <section class="fiche">
+        <dl>
+            <dt>Statut</dt>
+            <dd>
+                <span class="badge"
+                      th:classappend="${'badge-' + reservation.statut().name().toLowerCase()}"
+                      th:text="${reservation.statut().libelle}">demandée</span>
+            </dd>
+
+            <dt>Matériel</dt>
+            <dd>
+                <a th:href="@{/reservations(numInventaire=${reservation.numInventaireMateriel()})}"
+                   th:text="${reservation.numInventaireMateriel()}">MOI-01</a>
+            </dd>
+
+            <dt>Demandeur</dt>
+            <dd th:text="'Personne #' + ${reservation.idDemandeur()}">Personne #2</dd>
+
+            <dt>Début</dt>
+            <dd th:text="${#temporals.format(reservation.debut(), 'dd/MM/yyyy HH:mm')}">13/08/2026 07:00</dd>
+
+            <dt>Fin</dt>
+            <dd th:text="${#temporals.format(reservation.fin(), 'dd/MM/yyyy HH:mm')}">14/08/2026 20:00</dd>
+
+            <dt>Durée</dt>
+            <dd th:text="${reservation.dureeHeures()} + ' h'">37.00 h</dd>
+
+            <dt>Date de la demande</dt>
+            <dd th:text="${#temporals.format(reservation.dateDemande(), 'dd/MM/yyyy HH:mm')}">01/08/2026 09:00</dd>
+        </dl>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(conflits)}" class="message message-erreur" role="region" aria-label="Conflits">
+        <p><strong>Conflit de créneau détecté sur le matériel <span th:text="${reservation.numInventaireMateriel()}"></span> :</strong></p>
+        <ul>
+            <li th:each="autre : ${conflits}">
+                <a th:href="@{/reservations/{num}(num=${autre.numReservation()})}"
+                   th:text="${autre.numReservation()}">R-0388</a>
+                (<span th:text="${autre.statut().libelle}"></span>,
+                du <span th:text="${#temporals.format(autre.debut(), 'dd/MM/yyyy HH:mm')}"></span>
+                au <span th:text="${#temporals.format(autre.fin(), 'dd/MM/yyyy HH:mm')}"></span>,
+                demandée le <span th:text="${#temporals.format(autre.dateDemande(), 'dd/MM/yyyy HH:mm')}"></span>)
+            </li>
+        </ul>
+    </section>
+
+    <section th:if="${reservation.statut().name() == 'DEMANDEE'}" class="fiche">
+        <h2>Confirmation par le responsable du matériel</h2>
+        <form class="filtre-inline" method="post"
+              th:action="@{/reservations/{num}/confirmer(num=${reservation.numReservation()})}">
+            <div class="champ">
+                <label for="idConfirmateur">Identifiant du responsable confirmateur</label>
+                <input id="idConfirmateur" name="idConfirmateur" type="number" min="1" required>
+            </div>
+            <button type="submit">Confirmer la réservation</button>
+        </form>
+    </section>
+
+    <div class="actions-ligne">
+        <a th:if="${reservation.statut().name() == 'DEMANDEE'}"
+           th:href="@{/reservations/{num}/modifier(num=${reservation.numReservation()})}"
+           class="bouton">Modifier la période</a>
+
+        <form th:if="${reservation.statut().name() != 'ANNULEE'}"
+              method="post"
+              th:action="@{/reservations/{num}/annuler(num=${reservation.numReservation()})}">
+            <button type="submit" class="bouton-secondaire">Annuler la réservation</button>
+        </form>
+
+        <form method="post"
+              th:action="@{/reservations/{num}/supprimer(num=${reservation.numReservation()})}">
+            <button type="submit" class="bouton-danger">Supprimer</button>
+        </form>
+
+        <a th:href="@{/reservations(numInventaire=${reservation.numInventaireMateriel()})}"
+           class="bouton bouton-secondaire">Planning du matériel</a>
+        <a th:href="@{/reservations}" class="bouton bouton-secondaire">Toutes les réservations</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
