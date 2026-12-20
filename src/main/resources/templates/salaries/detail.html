@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${salarie.prenom()} + ' ' + ${salarie.nom()})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('salaries')}"></header>
+<main id="contenu">
+    <h1 th:text="${salarie.prenom() + ' ' + salarie.nom() + ' (' + salarie.matricule() + ')'}">Thomas Brousse (S02)</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <section class="fiche">
+        <dl>
+            <dt>Matricule</dt>
+            <dd th:text="${salarie.matricule()}">S02</dd>
+
+            <dt>Poste</dt>
+            <dd th:text="${salarie.poste().libelle}">chauffeur-mécanicien</dd>
+
+            <dt>Aptitude à conduire (RG37)</dt>
+            <dd th:text="${salarie.peutConduire() ? 'Oui (chauffeur sur bon autorisé)' : 'Non (atelier uniquement)'}">Oui</dd>
+
+            <dt>Date d'embauche</dt>
+            <dd th:text="${salarie.dateEmbauche() != null ? #temporals.format(salarie.dateEmbauche(), 'dd/MM/yyyy') : '—'}">—</dd>
+        </dl>
+
+        <div class="actions-ligne">
+            <a th:href="@{/salaries/{m}/modifier(m=${salarie.matricule()})}" class="bouton">Modifier la fiche</a>
+            <form method="post" th:action="@{/salaries/{m}/supprimer(m=${salarie.matricule()})}">
+                <button type="submit" class="bouton-danger">Supprimer</button>
+            </form>
+            <a th:href="@{/salaries}" class="bouton bouton-secondaire">Retour à la liste</a>
+        </div>
+    </section>
+
+    <section class="fiche">
+        <h2>Ajouter un taux horaire annuel (RG36)</h2>
+        <form class="filtre-inline" method="post" th:object="${nouveauTaux}"
+              th:action="@{/salaries/{m}/taux(m=${salarie.matricule()})}">
+            <div class="champ">
+                <label for="annee">Année</label>
+                <input id="annee" type="number" min="1900" max="9999" th:field="*{annee}" placeholder="2026" required>
+            </div>
+            <div class="champ">
+                <label for="tauxHoraire">Taux horaire HT (€)</label>
+                <input id="tauxHoraire" type="number" step="0.01" min="0.01" th:field="*{tauxHoraire}" placeholder="31.00" required>
+            </div>
+            <button type="submit">Enregistrer le taux</button>
+        </form>
+    </section>
+
+    <h2>Historique des taux horaires</h2>
+    <p th:if="${#lists.isEmpty(tauxHoraires)}">Aucun taux horaire enregistré pour ce salarié.</p>
+
+    <table th:if="${!#lists.isEmpty(tauxHoraires)}">
+        <thead>
+        <tr>
+            <th>Année</th>
+            <th>Taux horaire HT (€/h)</th>
+            <th>Action</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="t : ${tauxHoraires}">
+            <td th:text="${t.annee()}">2026</td>
+            <td class="montant" th:text="${t.tauxHoraire()}">31.00</td>
+            <td>
+                <a th:href="@{/salaries/{m}/taux/{a}/modifier(m=${salarie.matricule()},a=${t.annee()})}"
+                   class="bouton bouton-secondaire">Modifier</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
