@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Interventions atelier')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('interventions')}"></header>
+
+<main>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <h2>Atelier — Interventions</h2>
+
+    <div class="barre-actions">
+        <form th:action="@{/interventions}" method="get" class="filtre-inline">
+            <div class="champ">
+                <label for="numInventaire">Filtrer par matériel (n° inventaire)</label>
+                <input id="numInventaire" name="numInventaire" type="text" th:value="${numInventaire}"
+                       placeholder="Ex. TRAC-01"/>
+            </div>
+            <button type="submit">Filtrer</button>
+            <a th:if="${numInventaire != null and !numInventaire.isEmpty()}"
+               th:href="@{/interventions}" class="bouton bouton-secondaire">Réinitialiser</a>
+        </form>
+
+        <div class="actions-tableau">
+            <a th:href="@{/interventions/nouveau}" class="bouton">Nouvelle intervention</a>
+            <a th:href="@{/pieces}" class="bouton bouton-secondaire">Gérer le stock de pièces</a>
+        </div>
+    </div>
+
+    <p th:if="${#lists.isEmpty(interventions)}">Aucune intervention enregistrée.</p>
+
+    <table th:unless="${#lists.isEmpty(interventions)}">
+        <thead>
+        <tr>
+            <th>Fiche</th>
+            <th>Date</th>
+            <th>Matériel</th>
+            <th>Type</th>
+            <th>Mécanicien</th>
+            <th>Durée (h)</th>
+            <th>Coût total</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="item : ${interventions}">
+            <td><a th:href="@{/interventions/{num}(num=${item.numFicheAtelier})}" th:text="${item.numFicheAtelier}">INT-01</a></td>
+            <td th:text="${item.dateIntervention}">2026-04-10</td>
+            <td th:text="${item.numInventaireMateriel}">TRAC-01</td>
+            <td th:text="${item.type.libelle}">entretien préventif</td>
+            <td th:text="${item.matriculeSalarie}">SAL-01</td>
+            <td class="montant" th:text="${item.dureeHeures}">2.5</td>
+            <td class="montant" th:text="${item.coutTotal != null ? #numbers.formatDecimal(item.coutTotal, 1, 2) + ' €' : '—'}">120.00 €</td>
+            <td>
+                <a th:href="@{/interventions/{num}(num=${item.numFicheAtelier})}">Détail</a>
+                ·
+                <a th:href="@{/interventions/{num}/modifier(num=${item.numFicheAtelier})}">Modifier</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

@@ -109,7 +109,7 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     text-align: center;
 }
 
-/* ---------- Planning, fiches et badges (tâche W4) ---------- */
+/* ---------- Planning, fiches et badges (tâches W4 / W5) ---------- */
 
 .barre-actions {
     display: flex;
@@ -139,6 +139,18 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     margin-top: 1rem;
 }
 
+.actions-tableau {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.champ-court {
+    width: 5.5rem;
+    padding: 0.3rem 0.45rem;
+}
+
 .bouton-secondaire {
     background: #5b6357;
 }
@@ -159,12 +171,15 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     border-radius: 999px;
     font-size: 0.85rem;
     font-weight: 600;
+    background: var(--succes-fond);
+    color: var(--vert-fonce);
 }
 
 .badge-demandee { background: #fff3cd; color: #7a5800; }
 .badge-confirmee { background: var(--succes-fond); color: var(--vert-fonce); }
 .badge-annulee { background: #e8e8e6; color: #555; }
 .badge-conflit { background: var(--erreur-fond); color: var(--erreur-texte); margin-left: 0.25rem; }
+.badge-alerte { background: var(--erreur-fond); color: var(--erreur-texte); }
 
 tr.en-conflit { background: #fff6f5; }
 
@@ -178,7 +193,7 @@ tr.en-conflit { background: #fff6f5; }
 
 .fiche dl {
     display: grid;
-    grid-template-columns: minmax(11rem, auto) 1fr;
+    grid-template-columns: minmax(12rem, auto) 1fr;
     gap: 0.4rem 1rem;
     margin: 0;
 }
