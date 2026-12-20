@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Matériel')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('materiels')}"></header>
+<main id="contenu">
+    <h1>Parc de matériel</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <form class="filtre-inline" method="get" th:action="@{/materiels}">
+            <div class="champ">
+                <label for="etat">État</label>
+                <select id="etat" name="etat">
+                    <option value="">Tous</option>
+                    <option th:each="e : ${etats}" th:value="${e}" th:text="${e.libelle}"
+                            th:selected="${e == etat}">disponible</option>
+                </select>
+            </div>
+            <button type="submit">Filtrer</button>
+            <a th:if="${etat}" th:href="@{/materiels}" class="bouton bouton-secondaire">Tout afficher</a>
+        </form>
+
+        <div class="actions-ligne">
+            <a th:href="@{/materiels/nouveau(type='AUTOMOTEUR')}" class="bouton">Nouvel automoteur</a>
+            <a th:href="@{/materiels/nouveau(type='OUTIL_ATTELE')}" class="bouton">Nouvel outil attelé</a>
+        </div>
+    </div>
+
+    <p th:if="${#lists.isEmpty(materiels)}">Aucun matériel pour cette sélection.</p>
+
+    <table th:if="${!#lists.isEmpty(materiels)}">
+        <thead>
+        <tr>
+            <th>N° inventaire</th>
+            <th>Désignation</th>
+            <th>Type</th>
+            <th>Catégorie</th>
+            <th>Responsable</th>
+            <th>État</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${materiels}">
+            <td><a th:href="@{/materiels/{num}(num=${m.numInventaire()})}" th:text="${m.numInventaire()}">MOI-01</a></td>
+            <td th:text="${m.designation()}">Moissonneuse-batteuse</td>
+            <td th:text="${m.type() != null} ? ${m.type().libelle} : '–'">automoteur</td>
+            <td th:text="${libellesCategories[m.idCategorie()] ?: 'Catégorie #' + m.idCategorie()}">Moissonneuse-batteuse</td>
+            <td th:text="'Personne #' + ${m.idResponsable()}">Personne #1</td>
+            <td><span class="badge" th:classappend="${classesEtat[m.etat()]}" th:text="${m.etat().libelle}">disponible</span></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
