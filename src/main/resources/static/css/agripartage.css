@@ -108,3 +108,63 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     font-size: 0.875rem;
     text-align: center;
 }
+
+/* ---------- Composants de pages (W2) ---------- */
+
+.barre-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.actions-ligne {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 1rem;
+}
+
+.actions-tableau {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+}
+
+.bouton-secondaire { background: #5b6357; }
+.bouton-secondaire:hover { background: #42483f; }
+
+.bouton-danger { background: var(--erreur-texte); }
+.bouton-danger:hover { background: #61120b; }
+
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: var(--succes-fond);
+    color: var(--vert-fonce);
+}
+
+.fiche {
+    background: #fff;
+    border: 1px solid var(--bordure);
+    border-radius: 4px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.fiche dl {
+    display: grid;
+    grid-template-columns: minmax(11rem, auto) 1fr;
+    gap: 0.4rem 1rem;
+    margin: 0;
+}
+
+.fiche dt { font-weight: 600; }
+.fiche dd { margin: 0; }
