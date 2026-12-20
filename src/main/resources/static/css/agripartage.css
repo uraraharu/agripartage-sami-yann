@@ -109,15 +109,26 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     text-align: center;
 }
 
-/* ---------- Composants de pages (W2) ---------- */
+/* ---------- Planning, fiches et badges (tâche W4) ---------- */
 
 .barre-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;
+}
+
+.filtre-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.filtre-inline .champ {
+    margin-bottom: 0;
 }
 
 .actions-ligne {
@@ -135,11 +146,19 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     align-items: center;
 }
 
-.bouton-secondaire { background: #5b6357; }
-.bouton-secondaire:hover { background: #42483f; }
+.bouton-secondaire {
+    background: #5b6357;
+}
+.bouton-secondaire:hover {
+    background: #42483f;
+}
 
-.bouton-danger { background: var(--erreur-texte); }
-.bouton-danger:hover { background: #61120b; }
+.bouton-danger {
+    background: var(--erreur-texte);
+}
+.bouton-danger:hover {
+    background: #61120b;
+}
 
 .badge {
     display: inline-block;
@@ -150,6 +169,13 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     background: var(--succes-fond);
     color: var(--vert-fonce);
 }
+
+.badge-demandee { background: #fff3cd; color: #7a5800; }
+.badge-confirmee { background: var(--succes-fond); color: var(--vert-fonce); }
+.badge-annulee { background: #e8e8e6; color: #555; }
+.badge-conflit { background: var(--erreur-fond); color: var(--erreur-texte); margin-left: 0.25rem; }
+
+tr.en-conflit { background: #fff6f5; }
 
 .fiche {
     background: #fff;

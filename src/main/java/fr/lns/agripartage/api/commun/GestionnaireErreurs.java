@@ -16,8 +16,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  *   <li>{@link IllegalArgumentException} (donnée invalide) → 400</li>
  *   <li>{@link IllegalStateException} (opération impossible dans l'état courant) → 409</li>
  * </ul>
+ * Limité aux contrôleurs de la couche {@code api} : les écrans web ont leur propre gestionnaire
+ * ({@code web.commun.GestionnaireErreursVue}) et ne doivent jamais recevoir de JSON.
  */
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "fr.lns.agripartage.api")
 public class GestionnaireErreurs {
 
     private static final Logger LOG = LoggerFactory.getLogger(GestionnaireErreurs.class);
