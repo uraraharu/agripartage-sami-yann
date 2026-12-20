@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Fiche intervention ' + ${intervention.numFicheAtelier})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('interventions')}"></header>
+
+<main>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <h2 th:text="'Intervention ' + ${intervention.numFicheAtelier}">Intervention INT-01</h2>
+        <div class="actions-tableau">
+            <a th:href="@{/interventions/{num}/modifier(num=${intervention.numFicheAtelier})}" class="bouton">Modifier</a>
+            <a th:href="@{/pieces}" class="bouton bouton-secondaire">Catalogue pièces</a>
+            <a th:href="@{/interventions}" class="bouton bouton-secondaire">Retour à la liste</a>
+        </div>
+    </div>
+
+    <section class="fiche">
+        <dl>
+            <dt>Numéro de fiche</dt>
+            <dd th:text="${intervention.numFicheAtelier}">INT-01</dd>
+
+            <dt>Date d'intervention</dt>
+            <dd th:text="${intervention.dateIntervention}">2026-04-10</dd>
+
+            <dt>Type</dt>
+            <dd><span class="badge" th:text="${intervention.type.libelle}">entretien préventif</span></dd>
+
+            <dt>Matériel</dt>
+            <dd th:text="${intervention.numInventaireMateriel}">TRAC-01</dd>
+
+            <dt>Salarié intervenant</dt>
+            <dd th:text="${intervention.matriculeSalarie}">SAL-01</dd>
+
+            <dt>Durée</dt>
+            <dd th:text="${intervention.dureeHeures} + ' h'">2.5 h</dd>
+
+            <dt>Bon de travail associé</dt>
+            <dd th:text="${intervention.numBonTravail != null ? intervention.numBonTravail : '—'}">—</dd>
+
+            <dt>Montant de franchise</dt>
+            <dd th:text="${intervention.montantFranchise != null ? #numbers.formatDecimal(intervention.montantFranchise, 1, 2) + ' €' : '—'}">—</dd>
+
+            <dt>Description</dt>
+            <dd th:text="${intervention.description != null ? intervention.description : '—'}">—</dd>
+        </dl>
+    </section>
+
+    <section class="fiche">
+        <h3>Récapitulatif des coûts</h3>
+        <dl>
+            <dt>Coût des pièces</dt>
+            <dd th:text="${intervention.coutPieces != null ? #numbers.formatDecimal(intervention.coutPieces, 1, 2) + ' €' : '0.00 €'}">0.00 €</dd>
+
+            <dt>Coût main-d'œuvre</dt>
+            <dd th:text="${intervention.coutMainOeuvre != null ? #numbers.formatDecimal(intervention.coutMainOeuvre, 1, 2) + ' €' : '—'}">—</dd>
+
+            <dt>Coût total</dt>
+            <dd><strong th:text="${intervention.coutTotal != null ? #numbers.formatDecimal(intervention.coutTotal, 1, 2) + ' €' : '—'}">—</strong></dd>
+        </dl>
+    </section>
+
+    <h3>Pièces utilisées</h3>
+
+    <p th:if="${#lists.isEmpty(piecesUtilisees)}">Aucune pièce consommée pour cette intervention.</p>
+
+    <table th:unless="${#lists.isEmpty(piecesUtilisees)}">
+        <thead>
+        <tr>
+            <th>Référence</th>
+            <th>Libellé</th>
+            <th>Prix unitaire</th>
+            <th>Quantité</th>
+            <th>Sous-total</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="ligne : ${piecesUtilisees}">
+            <td th:text="${ligne.refFournisseur}">FILT-01</td>
+            <td th:text="${ligne.libellePiece}">Filtre à huile</td>
+            <td class="montant" th:text="${#numbers.formatDecimal(ligne.prixUnitaireApplique, 1, 2) + ' €'}">15.00 €</td>
+            <td>
+                <form th:action="@{/interventions/{num}/pieces/{ref}(num=${intervention.numFicheAtelier}, ref=${ligne.refFournisseur})}"
+                      method="post" class="actions-tableau">
+                    <input type="number" name="quantiteUtilisee" min="1" step="1" class="champ-court"
+                           th:value="${ligne.quantiteUtilisee}" aria-label="Quantité utilisée"/>
+                    <button type="submit" class="bouton-secondaire">Mettre à jour</button>
+                </form>
+            </td>
+            <td class="montant" th:text="${#numbers.formatDecimal(ligne.sousTotal, 1, 2) + ' €'}">30.00 €</td>
+            <td>
+                <form th:action="@{/interventions/{num}/pieces/{ref}/retirer(num=${intervention.numFicheAtelier}, ref=${ligne.refFournisseur})}"
+                      method="post">
+                    <button type="submit" class="bouton-danger">Retirer</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <section class="fiche">
+        <h3>Ajouter une pièce du stock</h3>
+        <p th:if="${#lists.isEmpty(cataloguePieces)}">
+            Aucune pièce dans le catalogue. <a th:href="@{/pieces/nouveau}">Créer une pièce</a>.
+        </p>
+        <form th:unless="${#lists.isEmpty(cataloguePieces)}"
+              th:action="@{/interventions/{num}/pieces(num=${intervention.numFicheAtelier})}"
+              th:object="${ajoutPiece}" method="post" class="filtre-inline">
+            <div class="champ">
+                <label for="refFournisseur">Pièce</label>
+                <select id="refFournisseur" th:field="*{refFournisseur}">
+                    <option value="">-- Choisir une pièce --</option>
+                    <option th:each="p : ${cataloguePieces}"
+                            th:value="${p.refFournisseur}"
+                            th:text="${p.refFournisseur + ' — ' + p.libelle + ' (stock : ' + p.quantiteStock + ', ' + #numbers.formatDecimal(p.prixUnitaire, 1, 2) + ' €)'}">
+                        FILT-01 — Filtre (stock : 5, 15.00 €)
+                    </option>
+                </select>
+            </div>
+            <div class="champ">
+                <label for="quantiteUtilisee">Quantité</label>
+                <input id="quantiteUtilisee" type="number" min="1" step="1" class="champ-court" th:field="*{quantiteUtilisee}"/>
+            </div>
+            <button type="submit">Ajouter la pièce</button>
+        </form>
+    </section>
+
+    <div class="actions-ligne">
+        <form th:action="@{/interventions/{num}/supprimer(num=${intervention.numFicheAtelier})}" method="post"
+              onsubmit="return confirm('Supprimer cette intervention ?');">
+            <button type="submit" class="bouton-danger">Supprimer l'intervention</button>
+        </form>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
