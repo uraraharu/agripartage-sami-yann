@@ -23,7 +23,7 @@ jobs:
       # Java 21 imposé par le pom.xml ; le cache Maven évite de retélécharger
       # toutes les dépendances à chaque exécution (erreurs 429 de Maven Central).
       - name: Installer Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
