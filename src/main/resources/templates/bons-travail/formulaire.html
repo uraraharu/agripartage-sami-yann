@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${creation} ? 'Saisir un bon' : 'Corriger le bon ' + ${bon.numBon})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('bons-travail')}"></header>
+<main id="contenu">
+    <h1 th:text="${creation} ? 'Saisir un bon de travail' : 'Corriger le bon ' + ${bon.numBon}">Bon de travail</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="post" th:object="${bon}"
+          th:action="${creation} ? @{/bons-travail} : @{/bons-travail/{num}(num=${bon.numBon})}">
+
+        <fieldset>
+            <legend>Utilisation</legend>
+            <div class="champ">
+                <label for="numBon">N° du bon (4 chiffres)</label>
+                <input id="numBon" type="text" th:field="*{numBon}" th:readonly="${!creation}"
+                       placeholder="0412" pattern="[0-9]{4}" required>
+            </div>
+
+            <div class="champ" th:if="${creation}">
+                <label for="numInventaireMateriel">Matériel utilisé</label>
+                <select id="numInventaireMateriel" th:field="*{numInventaireMateriel}" required>
+                    <option value="">– choisir –</option>
+                    <option th:each="m : ${materiels}" th:value="${m.numInventaire()}"
+                            th:text="${m.numInventaire()} + ' – ' + ${m.designation()} + ' (' + ${m.type().libelle} + ')'">MOI-01</option>
+                </select>
+            </div>
+            <div class="champ" th:unless="${creation}">
+                <label for="numInventaireMaterielFige">Matériel utilisé (non modifiable)</label>
+                <input id="numInventaireMaterielFige" type="text" th:field="*{numInventaireMateriel}" readonly>
+            </div>
+
+            <div class="champ">
+                <label for="idRedacteur"
+                       th:text="${creation} ? 'Identifiant de la personne qui remplit le bon (son exploitation est facturée)' : 'Rempli par (non modifiable)'">Rempli par</label>
+                <input id="idRedacteur" type="number" min="1" th:field="*{idRedacteur}" th:readonly="${!creation}" required>
+            </div>
+
+            <div class="champ">
+                <label for="dateBon">Date d'utilisation</label>
+                <input id="dateBon" type="date" th:field="*{dateBon}" required>
+            </div>
+
+            <div class="champ">
+                <label for="quantiteRealisee">Quantité réalisée (dans l'unité de facturation de la catégorie)</label>
+                <input id="quantiteRealisee" type="number" min="0.01" step="0.01" th:field="*{quantiteRealisee}" required>
+            </div>
+
+            <div class="champ">
+                <label for="communeTravail">Commune (facultative)</label>
+                <input id="communeTravail" type="text" maxlength="60" th:field="*{communeTravail}">
+            </div>
+
+            <div class="champ">
+                <label for="numReservation">Réservation confirmée à l'origine du bon (facultative, R-NNNN)</label>
+                <input id="numReservation" type="text" th:field="*{numReservation}" placeholder="R-0387">
+            </div>
+        </fieldset>
+
+        <fieldset th:if="${materielChoisi == null or materielChoisi.type().name() == 'AUTOMOTEUR'}">
+            <legend>Compteur horaire</legend>
+            <p th:if="${materielChoisi == null}">
+                <small>Automoteur uniquement : laissez vide pour un outil attelé.</small>
+            </p>
+            <p th:if="${materielChoisi != null and materielChoisi.compteurHoraire() != null}">
+                <small th:text="'Compteur actuel du matériel : ' + ${materielChoisi.compteurHoraire()} + ' h'">Compteur actuel</small>
+            </p>
+            <div class="champ">
+                <label for="compteurDepart">Compteur au départ (h)</label>
+                <input id="compteurDepart" type="number" min="0" step="0.1" th:field="*{compteurDepart}"
+                       th:required="${materielChoisi != null}">
+            </div>
+            <div class="champ">
+                <label for="compteurRetour">Compteur au retour (h, au moins égal au départ)</label>
+                <input id="compteurRetour" type="number" min="0" step="0.1" th:field="*{compteurRetour}"
+                       th:required="${materielChoisi != null}">
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Chauffeur de la CUMA (facultatif)</legend>
+            <div class="champ">
+                <label for="matriculeChauffeur">Matricule du chauffeur-mécanicien (S + 2 chiffres)</label>
+                <input id="matriculeChauffeur" type="text" th:field="*{matriculeChauffeur}" placeholder="S01">
+            </div>
+            <div class="champ">
+                <label for="heuresChauffeur">Heures facturées (au plus les heures moteur)</label>
+                <input id="heuresChauffeur" type="number" min="0.01" step="0.01" th:field="*{heuresChauffeur}">
+            </div>
+        </fieldset>
+
+        <div class="champ">
+            <label for="observations">Observations (facultatives)</label>
+            <textarea id="observations" maxlength="500" rows="3" th:field="*{observations}"></textarea>
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit" th:text="${creation} ? 'Enregistrer le bon' : 'Enregistrer les corrections'">Enregistrer</button>
+            <a th:if="${creation}" th:href="@{/bons-travail}" class="bouton bouton-secondaire">Annuler</a>
+            <a th:unless="${creation}" th:href="@{/bons-travail/{num}(num=${bon.numBon})}"
+               class="bouton bouton-secondaire">Retour à la fiche</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

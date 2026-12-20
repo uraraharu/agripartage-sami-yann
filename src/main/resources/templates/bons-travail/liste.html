@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Bons de travail')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('bons-travail')}"></header>
+<main id="contenu">
+    <h1>Bons de travail</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <form class="filtre-inline" method="get" th:action="@{/bons-travail}">
+            <div class="champ">
+                <label for="numInventaire">Matériel (n° inventaire)</label>
+                <input id="numInventaire" name="numInventaire" type="text" th:value="${numInventaire}"
+                       placeholder="ex. MOI-01">
+            </div>
+            <button type="submit">Filtrer</button>
+            <a th:if="${numInventaire}" th:href="@{/bons-travail}" class="bouton bouton-secondaire">Tout afficher</a>
+        </form>
+
+        <a th:href="@{/bons-travail/nouveau(numInventaire=${numInventaire})}" class="bouton">Saisir un bon</a>
+    </div>
+
+    <p th:if="${#lists.isEmpty(bons)}">Aucun bon de travail pour cette sélection.</p>
+
+    <table th:if="${!#lists.isEmpty(bons)}">
+        <thead>
+        <tr>
+            <th>N°</th>
+            <th>Date</th>
+            <th>Matériel</th>
+            <th>Rempli par</th>
+            <th>Quantité</th>
+            <th>Heures moteur</th>
+            <th>Chauffeur</th>
+            <th>Montant HT</th>
+            <th>Facture</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="b : ${bons}">
+            <td><a th:href="@{/bons-travail/{num}(num=${b.numBon()})}" th:text="${b.numBon()}">0412</a></td>
+            <td th:text="${#temporals.format(b.dateBon(), 'dd/MM/yyyy')}">13/08/2026</td>
+            <td><a th:href="@{/materiels/{num}(num=${b.numInventaireMateriel()})}"
+                   th:text="${b.numInventaireMateriel()}">MOI-01</a></td>
+            <td th:text="'Personne #' + ${b.idRedacteur()}">Personne #2</td>
+            <td class="montant" th:text="${b.quantiteRealisee()}">35.50</td>
+            <td class="montant" th:text="${b.heuresMoteur()} ?: '–'">14.5</td>
+            <td th:text="${b.matriculeChauffeur() != null} ? ${b.matriculeChauffeur() + ' (' + b.heuresChauffeur() + ' h)'} : '–'">S01 (12.00 h)</td>
+            <td class="montant"
+                th:text="${b.montantHT() != null} ? ${#numbers.formatDecimal(b.montantHT(), 1, 'WHITESPACE', 2, 'COMMA')} + ' €' : 'non calculable'">3 104,50 €</td>
+            <td>
+                <span th:if="${b.numFacture()}" class="badge badge-confirmee" th:text="${b.numFacture()}">2026-0214</span>
+                <span th:unless="${b.numFacture()}" class="badge badge-demandee">à facturer</span>
+            </td>
+        </tr>
+        </tbody>
+        <tfoot>
+        <tr>
+            <th colspan="7">Total HT des bons chiffrés</th>
+            <th class="montant" th:text="${#numbers.formatDecimal(totalHT, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'">3 104,50 €</th>
+            <th></th>
+        </tr>
+        </tfoot>
+    </table>
+    <p th:if="${nombreNonChiffres > 0}" class="message message-erreur" role="status"
+       th:text="${nombreNonChiffres} + ' bon(s) sans montant : tarif de la catégorie ou taux du chauffeur manquant pour leur année.'">
+        1 bon(s) sans montant</p>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
