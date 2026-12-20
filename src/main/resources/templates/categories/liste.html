@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Catégories et tarifs')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('categories')}"></header>
+<main id="contenu">
+    <h1>Catégories de matériel</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <p>Le tarif est fixé par catégorie et par année, voté en assemblée générale ; il s'applique à tous les matériels de la catégorie.</p>
+
+    <div class="barre-actions">
+        <a th:href="@{/categories/nouvelle}" class="bouton">Nouvelle catégorie</a>
+    </div>
+
+    <p th:if="${#lists.isEmpty(categories)}">Aucune catégorie enregistrée.</p>
+
+    <table th:if="${!#lists.isEmpty(categories)}">
+        <thead>
+        <tr>
+            <th>Libellé</th>
+            <th>Unité de facturation</th>
+            <th>Tarifs</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="c : ${categories}">
+            <td><a th:href="@{/categories/{id}(id=${c.id()})}" th:text="${c.libelle()}">Tracteur</a></td>
+            <td th:text="${c.uniteFacturation() != null} ? ${c.uniteFacturation().libelle} : '–'">heure</td>
+            <td><a th:href="@{/categories/{id}(id=${c.id()})}">Voir les tarifs annuels</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

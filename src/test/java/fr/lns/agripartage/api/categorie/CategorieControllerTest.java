@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -81,5 +83,59 @@ class CategorieControllerTest {
         mvc.perform(delete("/api/categories/1"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Opération refusée : elle viole une contrainte d'intégrité des données"));
+    }
+
+    @Test
+    @DisplayName("GET des tarifs renvoie année et prix de chaque tarif")
+    void listerTarifs_renvoie200() throws Exception {
+        Categorie categorie = new Categorie("Tracteur", UniteFacturation.HEURE);
+        Tarif tarif = categorie.ajouterTarif(2026, new BigDecimal("42.00"));
+        when(service.listerTarifs(1)).thenReturn(List.of(tarif));
+
+        mvc.perform(get("/api/categories/1/tarifs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].annee").value(2026))
+                .andExpect(jsonPath("$[0].prixUnitaire").value(42.00));
+    }
+
+    @Test
+    @DisplayName("POST d'un tarif renvoie 201 et l'adresse du tarif ; une année déjà tarifée renvoie 409")
+    void ajouterTarif_creeOuConflit() throws Exception {
+        Categorie categorie = new Categorie("Tracteur", UniteFacturation.HEURE);
+        Tarif tarif = categorie.ajouterTarif(2026, new BigDecimal("42.00"));
+        when(service.ajouterTarif(eq(1), any(TarifDTO.class))).thenReturn(tarif);
+
+        mvc.perform(post("/api/categories/1/tarifs").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"annee\":2026,\"prixUnitaire\":42.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/categories/1/tarifs/2026"))
+                .andExpect(jsonPath("$.annee").value(2026));
+
+        when(service.ajouterTarif(eq(1), any(TarifDTO.class)))
+                .thenThrow(new IllegalStateException("La catégorie « Tracteur » a déjà un tarif pour l'année 2026 (RG18)"));
+        mvc.perform(post("/api/categories/1/tarifs").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"annee\":2026,\"prixUnitaire\":45.00}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("La catégorie « Tracteur » a déjà un tarif pour l'année 2026 (RG18)"));
+    }
+
+    @Test
+    @DisplayName("GET et PUT d'un tarif annuel renvoient le tarif ; une année inconnue renvoie 404")
+    void trouverEtModifierTarif() throws Exception {
+        Categorie categorie = new Categorie("Tracteur", UniteFacturation.HEURE);
+        Tarif tarif = categorie.ajouterTarif(2026, new BigDecimal("43.00"));
+        when(service.trouverTarif(1, 2026)).thenReturn(tarif);
+        when(service.modifierTarif(eq(1), eq(2026), any(TarifDTO.class))).thenReturn(tarif);
+        when(service.trouverTarif(1, 2024))
+                .thenThrow(new RessourceIntrouvableException("Aucun tarif pour la catégorie 1 en 2024"));
+
+        mvc.perform(get("/api/categories/1/tarifs/2026"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prixUnitaire").value(43.00));
+        mvc.perform(put("/api/categories/1/tarifs/2026").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prixUnitaire\":43.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.annee").value(2026));
+        mvc.perform(get("/api/categories/1/tarifs/2024")).andExpect(status().isNotFound());
     }
 }
