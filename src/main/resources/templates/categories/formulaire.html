@@ -24,7 +24,7 @@
         </div>
 
         <div class="champ" th:unless="${creation}">
-            <span class="etiquette">Unité de facturation</span>
+            <p><strong>Unité de facturation</strong></p>
             <p th:text="${categorie.uniteFacturation != null} ? ${categorie.uniteFacturation.libelle} : '–'">heure</p>
             <p><small>Fixée à la création : les quantités des bons sont exprimées dans cette unité (RG17).</small></p>
         </div>

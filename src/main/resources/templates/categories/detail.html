@@ -39,9 +39,8 @@
                 <td>
                     <form class="filtre-inline" method="post"
                           th:action="@{/categories/{id}/tarifs/{annee}(id=${categorie.id()}, annee=${t.annee()})}">
-                        <label class="lien-evitement" th:for="'prix-' + ${t.annee()}"
-                               th:text="'Nouveau prix ' + ${t.annee()}">Nouveau prix</label>
                         <input th:id="'prix-' + ${t.annee()}" name="prixUnitaire" type="number" step="0.01" min="0.01"
+                               th:attr="aria-label='Nouveau prix ' + ${t.annee()}"
                                th:value="${t.prixUnitaire()}" required>
                         <button type="submit" class="bouton-secondaire">Corriger</button>
                     </form>
