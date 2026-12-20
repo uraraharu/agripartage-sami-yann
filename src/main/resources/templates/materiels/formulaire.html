@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${creation} ? 'Nouveau matériel' : 'Modifier ' + ${materiel.numInventaire})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('materiels')}"></header>
+<main id="contenu">
+    <h1 th:text="${creation}
+                 ? (${materiel.automoteur} ? 'Nouvel automoteur' : 'Nouvel outil attelé')
+                 : 'Modifier le matériel ' + ${materiel.numInventaire}">Matériel</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="post" th:object="${materiel}"
+          th:action="${creation} ? @{/materiels} : @{/materiels/{num}(num=${materiel.numInventaire})}">
+        <input type="hidden" th:field="*{type}">
+
+        <div class="champ">
+            <label for="numInventaire">N° d'inventaire (format XXX-NN)</label>
+            <input id="numInventaire" type="text" th:field="*{numInventaire}" th:readonly="${!creation}"
+                   placeholder="MOI-01" pattern="[A-Z]{3}-[0-9]{2}" required>
+        </div>
+
+        <div class="champ">
+            <label for="designation">Désignation</label>
+            <input id="designation" type="text" th:field="*{designation}" maxlength="100" required>
+        </div>
+
+        <div class="champ">
+            <label for="idCategorie">Catégorie (fixe le tarif)</label>
+            <select id="idCategorie" th:field="*{idCategorie}" required>
+                <option value="">– choisir –</option>
+                <option th:each="c : ${categories}" th:value="${c.id()}" th:text="${c.libelle()}">Tracteur</option>
+            </select>
+        </div>
+
+        <div class="champ">
+            <label for="idResponsable">Identifiant du responsable (personne adhérente)</label>
+            <input id="idResponsable" type="number" min="1" th:field="*{idResponsable}" required>
+        </div>
+
+        <fieldset th:if="${materiel.automoteur}">
+            <legend>Automoteur</legend>
+            <div class="champ">
+                <label for="puissanceCh">Puissance (ch)</label>
+                <input id="puissanceCh" type="number" min="1" th:field="*{puissanceCh}" required>
+            </div>
+            <div class="champ">
+                <label for="compteurHoraire" th:if="${creation}">Compteur horaire à l'entrée dans le parc (h)</label>
+                <label for="compteurHoraire" th:unless="${creation}">Compteur horaire (h, ne peut qu'augmenter)</label>
+                <input id="compteurHoraire" type="number" min="0" step="0.1" th:field="*{compteurHoraire}" required>
+            </div>
+            <div class="champ">
+                <label for="immatriculation">Immatriculation (facultative)</label>
+                <input id="immatriculation" type="text" maxlength="10" th:field="*{immatriculation}">
+            </div>
+        </fieldset>
+
+        <fieldset th:unless="${materiel.automoteur}">
+            <legend>Outil attelé</legend>
+            <div class="champ">
+                <label for="largeurTravailM">Largeur de travail (m)</label>
+                <input id="largeurTravailM" type="number" min="0.01" step="0.01" th:field="*{largeurTravailM}" required>
+            </div>
+            <div class="champ">
+                <label for="puissanceMinCh">Puissance minimale du tracteur (ch)</label>
+                <input id="puissanceMinCh" type="number" min="1" th:field="*{puissanceMinCh}" required>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Achat (facultatif)</legend>
+            <div class="champ">
+                <label for="marque">Marque</label>
+                <input id="marque" type="text" maxlength="50" th:field="*{marque}">
+            </div>
+            <div class="champ">
+                <label for="modele">Modèle</label>
+                <input id="modele" type="text" maxlength="50" th:field="*{modele}">
+            </div>
+            <div class="champ">
+                <label for="dateAchat">Date d'achat</label>
+                <input id="dateAchat" type="date" th:field="*{dateAchat}">
+            </div>
+            <div class="champ">
+                <label for="prixAchat">Prix d'achat HT (€)</label>
+                <input id="prixAchat" type="number" min="0" step="0.01" th:field="*{prixAchat}">
+            </div>
+        </fieldset>
+
+        <div class="actions-ligne">
+            <button type="submit" th:text="${creation} ? 'Ajouter au parc' : 'Enregistrer'">Enregistrer</button>
+            <a th:if="${creation}" th:href="@{/materiels}" class="bouton bouton-secondaire">Annuler</a>
+            <a th:unless="${creation}" th:href="@{/materiels/{num}(num=${materiel.numInventaire})}"
+               class="bouton bouton-secondaire">Retour à la fiche</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
