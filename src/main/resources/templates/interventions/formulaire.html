@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${creation ? 'Nouvelle intervention' : 'Modifier intervention ' + formulaire.numFicheAtelier})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('interventions')}"></header>
+
+<main>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <h2 th:text="${creation ? 'Nouvelle intervention atelier' : 'Modifier l’intervention ' + formulaire.numFicheAtelier}">
+        Nouvelle intervention atelier
+    </h2>
+
+    <form th:action="${creation ? '/interventions' : '/interventions/' + formulaire.numFicheAtelier}"
+          th:object="${formulaire}" method="post">
+
+        <div class="champ">
+            <label for="numFicheAtelier">Numéro de fiche atelier</label>
+            <input id="numFicheAtelier" type="text" th:field="*{numFicheAtelier}" th:readonly="${!creation}"/>
+        </div>
+
+        <div class="champ">
+            <label for="dateIntervention">Date d'intervention</label>
+            <input id="dateIntervention" type="date" th:field="*{dateIntervention}"/>
+        </div>
+
+        <div class="champ">
+            <label for="type">Type d'intervention</label>
+            <select id="type" th:field="*{type}">
+                <option value="">-- Choisir un type --</option>
+                <option th:each="t : ${typesIntervention}" th:value="${t}" th:text="${t.libelle}">entretien préventif</option>
+            </select>
+        </div>
+
+        <div class="champ">
+            <label for="numInventaireMateriel">Matériel (n° inventaire)</label>
+            <input id="numInventaireMateriel" type="text" th:field="*{numInventaireMateriel}" th:readonly="${!creation}"/>
+        </div>
+
+        <div class="champ">
+            <label for="matriculeSalarie">Salarié intervenant (matricule)</label>
+            <input id="matriculeSalarie" type="text" th:field="*{matriculeSalarie}"/>
+        </div>
+
+        <div class="champ">
+            <label for="dureeHeures">Durée (en heures)</label>
+            <input id="dureeHeures" type="number" step="0.01" min="0" th:field="*{dureeHeures}"/>
+        </div>
+
+        <div class="champ">
+            <label for="numBonTravail">N° de bon de travail (requis en cas de casse)</label>
+            <input id="numBonTravail" type="text" th:field="*{numBonTravail}"/>
+        </div>
+
+        <div class="champ">
+            <label for="montantFranchise">Montant de franchise (€, pour réparation après casse)</label>
+            <input id="montantFranchise" type="number" step="0.01" min="0" th:field="*{montantFranchise}"/>
+        </div>
+
+        <div class="champ">
+            <label for="description">Description des travaux</label>
+            <textarea id="description" rows="3" th:field="*{description}"></textarea>
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit" th:text="${creation ? 'Enregistrer' : 'Mettre à jour'}">Enregistrer</button>
+            <a th:href="${creation ? '/interventions' : '/interventions/' + formulaire.numFicheAtelier}"
+               class="bouton bouton-secondaire">Annuler</a>
+        </div>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

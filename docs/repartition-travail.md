@@ -209,6 +209,40 @@ Rôles tirés du sujet : adhérent, responsable de matériel, trésorière, méc
 | P4 | Documentation : guide d'installation, guide utilisateur par rôle | Sami | W10, S3 |
 | P5 | Recette finale : scénarios complets dans l'interface (réserver, utiliser, facturer), tests de bout en bout | les deux | tout |
 
+### Réseau PERT des lots 3 et 4
+
+![Réseau PERT des lots 3 et 4](pert-lots3-4.png)
+
+Un seul réseau pour les deux lots, car P4 (lot 4) dépend de S3 (lot 3). Même lecture que pour le lot 2 : une tâche = une étape, sans dates, et l'étape 1 est la première du lot 3. W10 (lot 2) y figure en gris parce que P4 l'attend ; son étape au plus tôt suppose W9 déjà fusionnée.
+
+| Tâche | Antériorités | Au plus tôt | Au plus tard | Marge |
+|---|---|---|---|---|
+| **S1** Connexion | – (W1 ✔) | 1 | 1 | 0 |
+| **S2** Rôles | S1 | 2 | 2 | 0 |
+| **S3** Règles d'accès métier | S2 (C1 ✔, D3 ✔) | 3 | 3 | 0 |
+| S4 Durcissement | S1 | 2 | 4 | 2 |
+| P1 Migrations de schéma | – (code du lot 1 ✔) | 1 | 2 | 1 |
+| P2 Docker de production | P1 | 2 | 3 | 1 |
+| P3 CI complète | P2 (A1 ✔) | 3 | 4 | 1 |
+| W10 Tableau de bord (lot 2) | W9 | 1 | 3 | 2 |
+| **P4** Documentation | W10, S3 | 4 | 4 | 0 |
+| **P5** Recette finale (à deux) | P4, S4, P3 et la fin du lot 2 | 5 | 5 | 0 |
+
+**Chemin critique** (5 étapes) : S1 → S2 → S3 → P4 → P5. Un retard sur S1 (Yann) bloque les trois tâches critiques de Sami, donc la fin du projet.
+
+**Ordre conseillé** (chacun ne fait qu'une tâche à la fois, lot 2 terminé sauf W10) :
+
+| Étape | Sami | Yann |
+|---|---|---|
+| 1 | P1 Migrations de schéma | **S1 Connexion** |
+| 2 | **S2 Rôles** | P2 Docker de production |
+| 3 | **S3 Règles d'accès métier** | P3 CI complète |
+| 4 | W10 Tableau de bord (lot 2) | S4 Durcissement |
+| 5 | **P4 Documentation** | *relecture, préparation de P5* |
+| 6 | **P5 Recette finale** (à deux) | **P5 Recette finale** (à deux) |
+
+Il faut 6 étapes au lieu de 5 : Sami a cinq tâches à faire seul avant la recette (P1, S2, S3, W10, P4). P1 passe en premier parce que P2 et P3 l'attendent. S4 vient après S2 et S3 pour ne pas modifier la configuration de sécurité à deux en même temps, et pour tester les règles d'accès définitives.
+
 ### Charge de travail (en tâches, une tâche à deux compte pour moitié)
 
 | | Sami | Yann |

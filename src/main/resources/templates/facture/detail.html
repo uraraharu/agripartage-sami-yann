@@ -16,7 +16,7 @@
         Non payée, échéance dépassée depuis <strong th:text="${joursRetard} + ' jour' + (${joursRetard} > 1 ? 's' : '')">12 jours</strong>.
     </p>
 
-    <dl class="fiche">
+    <dl class="fiche-facture">
         <dt>Exploitation</dt>
         <dd><span th:text="${exploitation.raisonSociale}">GAEC des Trois Chênes</span>
             <span class="secondaire" th:text="'SIRET ' + ${exploitation.siret}">SIRET</span></dd>

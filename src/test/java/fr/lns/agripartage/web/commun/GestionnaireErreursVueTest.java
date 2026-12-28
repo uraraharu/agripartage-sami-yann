@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.ResourceAccessException;
 
 import static org.hamcrest.Matchers.containsString;
@@ -48,6 +49,17 @@ class GestionnaireErreursVueTest {
         @GetMapping("/test/injoignable")
         String injoignable() {
             throw new ResourceAccessException("Connection refused: localhost/127.0.0.1:8080");
+        }
+
+        /** Paramètre typé, comme {@code ?statut=EN_RETARD} sur la liste des factures. */
+        @GetMapping("/test/filtre")
+        String filtre(@RequestParam(required = false) Thread.State etat) {
+            return "accueil";
+        }
+
+        @GetMapping("/test/obligatoire")
+        String obligatoire(@RequestParam String siret) {
+            return "accueil";
         }
     }
 
@@ -93,5 +105,36 @@ class GestionnaireErreursVueTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(model().attribute(MessagesVue.ERREUR, GestionnaireErreursVue.MESSAGE_API_INJOIGNABLE))
                 .andExpect(content().string(not(containsString("Connection refused"))));
+    }
+
+    @Test
+    @DisplayName("Paramètre d'adresse illisible : page d'erreur 400 qui nomme le paramètre, sans reprendre la valeur")
+    void parametreInvalide_400() throws Exception {
+        mvc.perform(get("/test/filtre").param("etat", "<script>XYZ</script>"))
+                .andExpect(status().isBadRequest())
+                .andExpect(view().name("erreur"))
+                .andExpect(model().attribute(MessagesVue.ERREUR,
+                        "Adresse invalide : la valeur du paramètre « etat » n'est pas reconnue."))
+                .andExpect(content().string(containsString("Navigation principale")))
+                .andExpect(content().string(not(containsString("XYZ"))))
+                .andExpect(content().string(not(containsString("Whitelabel"))));
+    }
+
+    @Test
+    @DisplayName("Paramètre valide : la page s'affiche normalement")
+    void parametreValide_200() throws Exception {
+        mvc.perform(get("/test/filtre").param("etat", "RUNNABLE"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("accueil"));
+    }
+
+    @Test
+    @DisplayName("Paramètre obligatoire absent : page d'erreur 400 qui nomme le paramètre")
+    void parametreManquant_400() throws Exception {
+        mvc.perform(get("/test/obligatoire"))
+                .andExpect(status().isBadRequest())
+                .andExpect(view().name("erreur"))
+                .andExpect(model().attribute(MessagesVue.ERREUR,
+                        "Adresse incomplète : le paramètre « siret » est obligatoire."));
     }
 }

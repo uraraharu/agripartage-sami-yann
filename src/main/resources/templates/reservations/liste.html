@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Réservations')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('reservations')}"></header>
+<main id="contenu">
+    <h1>Planning des réservations</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <form class="filtre-inline" method="get" th:action="@{/reservations}">
+            <div class="champ">
+                <label for="numInventaire">Matériel (n° inventaire)</label>
+                <input id="numInventaire" name="numInventaire" type="text"
+                       th:value="${numInventaire}" placeholder="ex. MOI-01">
+            </div>
+            <button type="submit">Filtrer</button>
+            <a th:if="${numInventaire}" th:href="@{/reservations}" class="bouton bouton-secondaire">Tout afficher</a>
+        </form>
+
+        <a th:href="@{/reservations/nouvelle(numInventaire=${numInventaire})}" class="bouton">
+            Nouvelle réservation
+        </a>
+    </div>
+
+    <p th:if="${#lists.isEmpty(reservations)}">Aucune réservation enregistrée pour cette sélection.</p>
+
+    <table th:if="${!#lists.isEmpty(reservations)}">
+        <thead>
+        <tr>
+            <th>N°</th>
+            <th>Matériel</th>
+            <th>Demandeur</th>
+            <th>Début</th>
+            <th>Fin</th>
+            <th>Durée (h)</th>
+            <th>Date demande</th>
+            <th>Statut</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${reservations}"
+            th:classappend="${conflits.contains(r.numReservation())} ? 'en-conflit'">
+            <td>
+                <a th:href="@{/reservations/{num}(num=${r.numReservation()})}"
+                   th:text="${r.numReservation()}">R-0387</a>
+            </td>
+            <td>
+                <a th:href="@{/reservations(numInventaire=${r.numInventaireMateriel()})}"
+                   th:text="${r.numInventaireMateriel()}">MOI-01</a>
+            </td>
+            <td th:text="'Personne #' + ${r.idDemandeur()}">Personne #2</td>
+            <td th:text="${#temporals.format(r.debut(), 'dd/MM/yyyy HH:mm')}">13/08/2026 07:00</td>
+            <td th:text="${#temporals.format(r.fin(), 'dd/MM/yyyy HH:mm')}">14/08/2026 20:00</td>
+            <td class="montant" th:text="${r.dureeHeures()}">37.00</td>
+            <td th:text="${#temporals.format(r.dateDemande(), 'dd/MM/yyyy HH:mm')}">01/08/2026 09:00</td>
+            <td>
+                <span class="badge"
+                      th:classappend="${'badge-' + r.statut().name().toLowerCase()}"
+                      th:text="${r.statut().libelle}">demandée</span>
+                <span th:if="${conflits.contains(r.numReservation())}" class="badge badge-conflit">
+                    Conflit de créneau
+                </span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

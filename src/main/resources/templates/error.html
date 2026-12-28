@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--
+  Page d'erreur de Spring Boot (BasicErrorController), dans la mise en page commune.
+  Utilisée pour ce qu'aucun contrôleur ne traite : adresse inconnue (404), méthode non permise (405),
+  erreur inattendue (500)… Les erreurs de l'API et des écrans passent par erreur.html (GestionnaireErreursVue).
+  Aucun détail technique : seuls le statut et un message fixe sont affichés.
+  Les clients de l'API (Accept: application/json) reçoivent toujours du JSON, pas cette page.
+-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Erreur')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
+<main id="contenu" th:switch="${status}">
+    <th:block th:case="404">
+        <h1>Page introuvable</h1>
+        <p class="message message-erreur" role="alert">Cette adresse ne correspond à aucune page d'AgriPartage. Vérifiez le lien ou utilisez le menu.</p>
+    </th:block>
+    <th:block th:case="405">
+        <h1>Action impossible</h1>
+        <p class="message message-erreur" role="alert">Cette action n'est pas permise sur cette page.</p>
+    </th:block>
+    <th:block th:case="400">
+        <h1>Requête invalide</h1>
+        <p class="message message-erreur" role="alert">La requête n'a pas pu être comprise. Revenez à la page précédente et réessayez.</p>
+    </th:block>
+    <th:block th:case="*">
+        <h1>Erreur inattendue</h1>
+        <p class="message message-erreur" role="alert">Une erreur inattendue s'est produite. Réessayez plus tard ou contactez l'administrateur.</p>
+    </th:block>
+    <p><a th:href="@{/}">Retourner à l'accueil</a></p>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

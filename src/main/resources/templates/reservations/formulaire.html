@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${creation} ? 'Nouvelle réservation' : 'Modifier ' + ${reservation.numReservation})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('reservations')}"></header>
+<main id="contenu">
+    <h1 th:text="${creation} ? 'Demander une réservation' : 'Modifier la réservation ' + ${reservation.numReservation}">
+        Réservation
+    </h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="post"
+          th:object="${reservation}"
+          th:action="${creation} ? @{/reservations} : @{/reservations/{num}(num=${reservation.numReservation})}">
+
+        <div class="champ">
+            <label for="numReservation">Numéro de réservation (format R-NNNN)</label>
+            <input id="numReservation" type="text" th:field="*{numReservation}"
+                   th:readonly="${!creation}" placeholder="R-0387" required>
+        </div>
+
+        <div class="champ">
+            <label for="numInventaireMateriel">Matériel (format XXX-NN)</label>
+            <input id="numInventaireMateriel" type="text" th:field="*{numInventaireMateriel}"
+                   th:readonly="${!creation}" placeholder="MOI-01" required>
+        </div>
+
+        <div class="champ">
+            <label for="idDemandeur">Identifiant du demandeur</label>
+            <input id="idDemandeur" type="number" min="1" th:field="*{idDemandeur}"
+                   th:readonly="${!creation}" required>
+        </div>
+
+        <div class="champ">
+            <label for="debut">Date et heure de début</label>
+            <input id="debut" name="debut" type="datetime-local"
+                   th:value="${reservation.debut != null ? #temporals.format(reservation.debut, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                   required>
+        </div>
+
+        <div class="champ">
+            <label for="fin">Date et heure de fin</label>
+            <input id="fin" name="fin" type="datetime-local"
+                   th:value="${reservation.fin != null ? #temporals.format(reservation.fin, 'yyyy-MM-dd''T''HH:mm') : ''}"
+                   required>
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit" th:text="${creation} ? 'Enregistrer la demande' : 'Enregistrer les modifications'">
+                Enregistrer
+            </button>
+            <a th:if="${creation}" th:href="@{/reservations}" class="bouton bouton-secondaire">Annuler</a>
+            <a th:if="${!creation}"
+               th:href="@{/reservations/{num}(num=${reservation.numReservation})}"
+               class="bouton bouton-secondaire">Retour à la fiche</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

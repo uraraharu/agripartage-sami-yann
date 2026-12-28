@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Stock des pièces atelier')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('interventions')}"></header>
+
+<main>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <h2>Atelier — Catalogue et stock de pièces</h2>
+        <div class="actions-tableau">
+            <a th:href="@{/pieces/nouveau}" class="bouton">Nouvelle pièce</a>
+            <a th:href="@{/interventions}" class="bouton bouton-secondaire">Retour aux interventions</a>
+        </div>
+    </div>
+
+    <p th:if="${#lists.isEmpty(pieces)}">Aucune pièce enregistrée dans le catalogue.</p>
+
+    <table th:unless="${#lists.isEmpty(pieces)}">
+        <thead>
+        <tr>
+            <th>Référence</th>
+            <th>Libellé</th>
+            <th>Prix unitaire</th>
+            <th>Stock disponible</th>
+            <th>Réapprovisionner</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="piece : ${pieces}">
+            <td th:text="${piece.refFournisseur}">FILT-01</td>
+            <td th:text="${piece.libelle}">Filtre à huile</td>
+            <td class="montant" th:text="${#numbers.formatDecimal(piece.prixUnitaire, 1, 2) + ' €'}">15.00 €</td>
+            <td>
+                <span class="badge" th:classappend="${piece.quantiteStock == 0 ? ' badge-alerte' : ''}"
+                      th:text="${piece.quantiteStock}">10</span>
+            </td>
+            <td>
+                <form th:action="@{/pieces/{ref}/reapprovisionner(ref=${piece.refFournisseur})}"
+                      method="post" class="actions-tableau">
+                    <input type="number" name="quantite" min="1" step="1" class="champ-court"
+                           placeholder="+ qté" aria-label="Quantité à réapprovisionner"/>
+                    <button type="submit" class="bouton-secondaire">Ajouter</button>
+                </form>
+            </td>
+            <td>
+                <div class="actions-tableau">
+                    <a th:href="@{/pieces/{ref}/modifier(ref=${piece.refFournisseur})}">Modifier</a>
+                    <form th:action="@{/pieces/{ref}/supprimer(ref=${piece.refFournisseur})}" method="post"
+                          onsubmit="return confirm('Supprimer cette pièce du catalogue ?');">
+                        <button type="submit" class="bouton-danger">Supprimer</button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${creation} ? 'Nouvelle catégorie' : 'Modifier la catégorie')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('categories')}"></header>
+<main id="contenu">
+    <h1 th:text="${creation} ? 'Nouvelle catégorie' : 'Modifier la catégorie ' + ${categorie.libelle}">Catégorie</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="post" th:object="${categorie}"
+          th:action="${creation} ? @{/categories} : @{/categories/{id}(id=${categorie.id})}">
+
+        <div class="champ">
+            <label for="libelle">Libellé (50 caractères au plus)</label>
+            <input id="libelle" type="text" th:field="*{libelle}" maxlength="50" placeholder="Tracteur" required>
+        </div>
+
+        <div class="champ" th:if="${creation}">
+            <label for="uniteFacturation">Unité de facturation (définitive)</label>
+            <select id="uniteFacturation" th:field="*{uniteFacturation}" required>
+                <option value="">– choisir –</option>
+                <option th:each="u : ${unites}" th:value="${u}" th:text="${u.libelle}">heure</option>
+            </select>
+        </div>
+
+        <div class="champ" th:unless="${creation}">
+            <p><strong>Unité de facturation</strong></p>
+            <p th:text="${categorie.uniteFacturation != null} ? ${categorie.uniteFacturation.libelle} : '–'">heure</p>
+            <p><small>Fixée à la création : les quantités des bons sont exprimées dans cette unité (RG17).</small></p>
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit" th:text="${creation} ? 'Créer la catégorie' : 'Enregistrer'">Enregistrer</button>
+            <a th:if="${creation}" th:href="@{/categories}" class="bouton bouton-secondaire">Annuler</a>
+            <a th:unless="${creation}" th:href="@{/categories/{id}(id=${categorie.id})}"
+               class="bouton bouton-secondaire">Retour à la fiche</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

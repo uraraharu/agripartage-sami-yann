@@ -109,7 +109,100 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     text-align: center;
 }
 
-/* ---------- Éléments communs des écrans (W9) ---------- */
+/* ---------- Planning, fiches et badges (tâches W3 / W4 / W5) ---------- */
+
+.barre-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.filtre-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.filtre-inline .champ {
+    margin-bottom: 0;
+}
+
+.actions-ligne {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 1rem;
+}
+
+.actions-tableau {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.champ-court {
+    width: 5.5rem;
+    padding: 0.3rem 0.45rem;
+}
+
+
+.bouton-secondaire {
+    background: #5b6357;
+}
+.bouton-secondaire:hover {
+    background: #42483f;
+}
+
+.bouton-danger {
+    background: var(--erreur-texte);
+}
+.bouton-danger:hover {
+    background: #61120b;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: var(--succes-fond);
+    color: var(--vert-fonce);
+}
+
+.badge-demandee { background: #fff3cd; color: #7a5800; }
+.badge-confirmee { background: var(--succes-fond); color: var(--vert-fonce); }
+.badge-annulee { background: #e8e8e6; color: #555; }
+.badge-conflit { background: var(--erreur-fond); color: var(--erreur-texte); margin-left: 0.25rem; }
+.badge-alerte { background: var(--erreur-fond); color: var(--erreur-texte); }
+
+tr.en-conflit { background: #fff6f5; }
+
+.fiche {
+    background: #fff;
+    border: 1px solid var(--bordure);
+    border-radius: 4px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.fiche dl {
+    display: grid;
+    grid-template-columns: minmax(12rem, auto) 1fr;
+    gap: 0.4rem 1rem;
+    margin: 0;
+}
+
+.fiche dt { font-weight: 600; }
+.fiche dd { margin: 0; }
+
+/* ---------- Écrans de facturation (tâche W9) ---------- */
 
 :root {
     --alerte-fond: #fff4dc;
@@ -155,9 +248,9 @@ th.montant { text-align: right; }
 tfoot th { text-align: right; font-weight: 600; background: #f0f2ed; }
 tfoot tr.total th, tfoot tr.total td { font-size: 1.1rem; font-weight: 700; border-top: 2px solid var(--texte); }
 
-.fiche { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; padding: 1rem 1.25rem; background: #fff; border: 1px solid var(--bordure); }
-.fiche dt { font-weight: 600; }
-.fiche dd { margin: 0; }
+.fiche-facture { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; padding: 1rem 1.25rem; background: #fff; border: 1px solid var(--bordure); }
+.fiche-facture dt { font-weight: 600; }
+.fiche-facture dd { margin: 0; }
 
 .encart { margin-top: 2rem; padding: 1rem 1.25rem; background: #fff; border-left: 4px solid var(--vert); box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
 .encart h2 { margin-top: 0; }
