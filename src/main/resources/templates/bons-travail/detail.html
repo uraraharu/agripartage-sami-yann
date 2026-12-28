@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Bon ' + ${bon.numBon()})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('bons-travail')}"></header>
+<main id="contenu">
+    <h1 th:text="'Bon de travail ' + ${bon.numBon()}">Bon de travail 0412</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <section class="fiche">
+        <dl>
+            <dt>Facturation</dt>
+            <dd>
+                <span th:if="${bon.numFacture()}" class="badge badge-confirmee"
+                      th:text="'Facturé (facture ' + ${bon.numFacture()} + ')'">Facturé</span>
+                <span th:unless="${bon.numFacture()}" class="badge badge-demandee">À facturer</span>
+            </dd>
+            <dt>Date</dt>
+            <dd th:text="${#temporals.format(bon.dateBon(), 'dd/MM/yyyy')}">13/08/2026</dd>
+            <dt>Matériel</dt>
+            <dd>
+                <a th:href="@{/materiels/{num}(num=${materiel.numInventaire()})}"
+                   th:text="${materiel.numInventaire()} + ' – ' + ${materiel.designation()}">MOI-01 – Moissonneuse</a>
+                (<a th:href="@{/categories/{id}(id=${categorie.id()})}" th:text="${categorie.libelle()}">Moissonneuse-batteuse</a>)
+            </dd>
+            <dt>Rempli par</dt>
+            <dd th:text="'Personne #' + ${bon.idRedacteur()}">Personne #2</dd>
+            <dt>Quantité réalisée</dt>
+            <dd th:text="${bon.quantiteRealisee()} + ' ' + ${categorie.uniteFacturation() != null ? categorie.uniteFacturation().libelle : ''}">35.50 hectare</dd>
+            <dt>Commune</dt>
+            <dd th:text="${bon.communeTravail()} ?: '–'">Saint-Jean</dd>
+            <dt>Réservation</dt>
+            <dd>
+                <a th:if="${bon.numReservation()}" th:href="@{/reservations/{num}(num=${bon.numReservation()})}"
+                   th:text="${bon.numReservation()}">R-0387</a>
+                <span th:unless="${bon.numReservation()}">aucune</span>
+            </dd>
+            <th:block th:if="${bon.heuresMoteur() != null}">
+                <dt>Compteurs</dt>
+                <dd th:text="${bon.compteurDepart()} + ' h → ' + ${bon.compteurRetour()} + ' h'">2323.0 h → 2337.5 h</dd>
+                <dt>Heures moteur</dt>
+                <dd th:text="${bon.heuresMoteur()} + ' h'">14.5 h</dd>
+            </th:block>
+            <dt>Chauffeur</dt>
+            <dd th:text="${bon.matriculeChauffeur() != null} ? ${bon.matriculeChauffeur() + ', ' + bon.heuresChauffeur() + ' h facturées'} : 'aucun'">S01, 12.00 h facturées</dd>
+            <dt>Observations</dt>
+            <dd th:text="${bon.observations()} ?: '–'">RAS</dd>
+            <dt>Montant HT</dt>
+            <dd>
+                <strong th:if="${bon.montantHT() != null}"
+                        th:text="${#numbers.formatDecimal(bon.montantHT(), 1, 'WHITESPACE', 2, 'COMMA')} + ' €'">3 104,50 €</strong>
+                <span th:if="${bon.montantHT() == null}" class="message message-erreur" role="status"
+                      th:text="'Non calculable : la catégorie n\'a pas de tarif ou le chauffeur pas de taux horaire pour ' + ${bon.dateBon().year} + '.'">Non calculable</span>
+            </dd>
+        </dl>
+        <p><small>Montant HT = quantité × tarif de la catégorie, plus heures du chauffeur × son taux horaire, aux prix de l'année du bon.</small></p>
+    </section>
+
+    <div class="actions-ligne">
+        <th:block th:unless="${bon.numFacture()}">
+            <a th:href="@{/bons-travail/{num}/modifier(num=${bon.numBon()})}" class="bouton">Corriger</a>
+            <form method="post" th:action="@{/bons-travail/{num}/supprimer(num=${bon.numBon()})}">
+                <button type="submit" class="bouton-danger">Supprimer</button>
+            </form>
+        </th:block>
+        <a th:href="@{/bons-travail(numInventaire=${bon.numInventaireMateriel()})}" class="bouton bouton-secondaire">Bons du matériel</a>
+        <a th:href="@{/bons-travail}" class="bouton bouton-secondaire">Tous les bons</a>
+    </div>
+    <p th:if="${bon.numFacture()}">Bon facturé : il ne peut plus être corrigé ni supprimé (RG46).</p>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

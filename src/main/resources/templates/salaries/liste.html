@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Salariés')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('salaries')}"></header>
+<main id="contenu">
+    <h1>Salariés de la CUMA</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <p>Chauffeurs-mécaniciens, mécaniciens d'atelier et suivi des taux horaires annuels.</p>
+        <a th:href="@{/salaries/nouveau}" class="bouton">Nouveau salarié</a>
+    </div>
+
+    <p th:if="${#lists.isEmpty(salaries)}">Aucun salarié enregistré.</p>
+
+    <table th:if="${!#lists.isEmpty(salaries)}">
+        <thead>
+        <tr>
+            <th>Matricule</th>
+            <th>Nom</th>
+            <th>Prénom</th>
+            <th>Poste</th>
+            <th>Date d'embauche</th>
+            <th>Conduite sur bon</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${salaries}">
+            <td>
+                <a th:href="@{/salaries/{m}(m=${s.matricule()})}" th:text="${s.matricule()}">S02</a>
+            </td>
+            <td th:text="${s.nom()}">Brousse</td>
+            <td th:text="${s.prenom()}">Thomas</td>
+            <td th:text="${s.poste().libelle}">chauffeur-mécanicien</td>
+            <td th:text="${s.dateEmbauche() != null ? #temporals.format(s.dateEmbauche(), 'dd/MM/yyyy') : '—'}">—</td>
+            <td>
+                <span th:if="${s.peutConduire()}" class="badge">Habilité (RG37)</span>
+                <span th:if="${!s.peutConduire()}">Atelier uniquement</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

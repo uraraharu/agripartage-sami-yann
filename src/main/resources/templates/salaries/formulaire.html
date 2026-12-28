@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete(${creation} ? 'Nouveau salarié' : 'Modifier ' + ${salarie.matricule})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('salaries')}"></header>
+<main id="contenu">
+    <h1 th:text="${creation} ? 'Nouveau salarié' : 'Modifier le salarié ' + ${salarie.matricule}">Salarié</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="post"
+          th:object="${salarie}"
+          th:action="${creation} ? @{/salaries} : @{/salaries/{m}(m=${salarie.matricule})}">
+
+        <div class="champ">
+            <label for="matricule">Matricule (format SNN)</label>
+            <input id="matricule" type="text" th:field="*{matricule}" th:readonly="${!creation}"
+                   placeholder="S02" required>
+        </div>
+
+        <div class="champ">
+            <label for="nom">Nom</label>
+            <input id="nom" type="text" th:field="*{nom}" required>
+        </div>
+
+        <div class="champ">
+            <label for="prenom">Prénom</label>
+            <input id="prenom" type="text" th:field="*{prenom}" required>
+        </div>
+
+        <div class="champ">
+            <label for="poste">Poste</label>
+            <select id="poste" th:field="*{poste}" required>
+                <option value="">-- Choisir --</option>
+                <option th:each="p : ${postes}" th:value="${p}" th:text="${p.libelle}">chauffeur-mécanicien</option>
+            </select>
+        </div>
+
+        <div class="champ">
+            <label for="dateEmbauche">Date d'embauche</label>
+            <input id="dateEmbauche" type="date" th:field="*{dateEmbauche}">
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit" th:text="${creation} ? 'Créer le salarié' : 'Enregistrer'">Enregistrer</button>
+            <a th:if="${creation}" th:href="@{/salaries}" class="bouton bouton-secondaire">Annuler</a>
+            <a th:if="${!creation}" th:href="@{/salaries/{m}(m=${salarie.matricule})}"
+               class="bouton bouton-secondaire">Retour à la fiche</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

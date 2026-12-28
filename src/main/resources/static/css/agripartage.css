@@ -109,7 +109,7 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     text-align: center;
 }
 
-/* ---------- Planning, fiches et badges (tâches W4 / W5) ---------- */
+/* ---------- Planning, fiches et badges (tâches W3 / W4 / W5) ---------- */
 
 .barre-actions {
     display: flex;
@@ -150,6 +150,7 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     width: 5.5rem;
     padding: 0.3rem 0.45rem;
 }
+
 
 .bouton-secondaire {
     background: #5b6357;

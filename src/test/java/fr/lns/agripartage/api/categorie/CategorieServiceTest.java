@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -170,6 +171,86 @@ class CategorieServiceTest {
             service.supprimer(ID);
 
             verify(repository).delete(categorie);
+        }
+    }
+
+    @Nested
+    @DisplayName("Tarifs annuels (RG18, RG19)")
+    class Tarifs {
+
+        @Test
+        @DisplayName("listerTarifs renvoie les tarifs du plus ancien au plus récent")
+        void listerTarifs_trieParAnnee() {
+            Categorie categorie = tracteur();
+            categorie.ajouterTarif(2026, new BigDecimal("42.00"));
+            categorie.ajouterTarif(2025, new BigDecimal("40.00"));
+            when(repository.findById(ID)).thenReturn(Optional.of(categorie));
+
+            assertThat(service.listerTarifs(ID)).extracting(Tarif::getAnnee).containsExactly(2025, 2026);
+        }
+
+        @Test
+        @DisplayName("trouverTarif renvoie le tarif de l'année, ou lève une exception s'il n'existe pas")
+        void trouverTarif_existantEtInconnu() {
+            Categorie categorie = tracteur();
+            categorie.ajouterTarif(2026, new BigDecimal("42.00"));
+            when(repository.findById(ID)).thenReturn(Optional.of(categorie));
+
+            assertThat(service.trouverTarif(ID, 2026).getPrixUnitaire()).isEqualByComparingTo("42.00");
+            assertThatThrownBy(() -> service.trouverTarif(ID, 2024))
+                    .isInstanceOf(RessourceIntrouvableException.class)
+                    .hasMessage("Aucun tarif pour la catégorie 1 en 2024");
+        }
+
+        @Test
+        @DisplayName("ajouterTarif enregistre le tarif voté pour une nouvelle année")
+        void ajouterTarif_valide_ajoute() {
+            Categorie categorie = tracteur();
+            when(repository.findById(ID)).thenReturn(Optional.of(categorie));
+
+            Tarif tarif = service.ajouterTarif(ID, new TarifDTO(2026, new BigDecimal("42.5")));
+
+            assertThat(tarif.getAnnee()).isEqualTo(2026);
+            assertThat(tarif.getPrixUnitaire()).isEqualByComparingTo("42.50");
+            assertThat(categorie.getTarifs()).containsExactly(tarif);
+        }
+
+        @Test
+        @DisplayName("ajouterTarif refuse une année absente, sans chercher la catégorie")
+        void ajouterTarif_anneeNulle_leveException() {
+            assertThatThrownBy(() -> service.ajouterTarif(ID, new TarifDTO(null, new BigDecimal("42.00"))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("L'année du tarif est obligatoire");
+            verify(repository, never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("ajouterTarif refuse une année déjà tarifée (RG18) et garde l'ancien prix")
+        void ajouterTarif_anneeExistante_leveException() {
+            Categorie categorie = tracteur();
+            categorie.ajouterTarif(2026, new BigDecimal("42.00"));
+            when(repository.findById(ID)).thenReturn(Optional.of(categorie));
+
+            assertThatThrownBy(() -> service.ajouterTarif(ID, new TarifDTO(2026, new BigDecimal("45.00"))))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("La catégorie « Tracteur » a déjà un tarif pour l'année 2026 (RG18)");
+            assertThat(categorie.tarifPour(2026).getPrixUnitaire()).isEqualByComparingTo("42.00");
+        }
+
+        @Test
+        @DisplayName("modifierTarif corrige le prix et refuse une année du corps différente de l'URL")
+        void modifierTarif_valideEtIncoherent() {
+            Categorie categorie = tracteur();
+            categorie.ajouterTarif(2026, new BigDecimal("42.00"));
+            when(repository.findById(ID)).thenReturn(Optional.of(categorie));
+
+            Tarif modifie = service.modifierTarif(ID, 2026, new TarifDTO(null, new BigDecimal("43.00")));
+            assertThat(modifie.getPrixUnitaire()).isEqualByComparingTo("43.00");
+
+            assertThatThrownBy(() -> service.modifierTarif(ID, 2026, new TarifDTO(2025, new BigDecimal("44.00"))))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("L'année du corps (2025) ne correspond pas à celui de l'URL (2026)");
+            assertThat(categorie.tarifPour(2026).getPrixUnitaire()).isEqualByComparingTo("43.00");
         }
     }
 }
