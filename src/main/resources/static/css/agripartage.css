@@ -52,6 +52,9 @@ body {
 
 .entete nav a.actif { font-weight: 700; border-bottom: 2px solid #fff; }
 
+.entete .session { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; font-size: 0.875rem; }
+.entete .session button { padding: 0.25rem 0.75rem; border: 1px solid #fff; }
+
 .lien-evitement {
     position: absolute;
     left: -9999px;

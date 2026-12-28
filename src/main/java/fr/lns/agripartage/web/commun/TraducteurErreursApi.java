@@ -5,6 +5,7 @@ import fr.lns.agripartage.api.commun.ErreurReponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.RestClient;
 
@@ -16,6 +17,7 @@ import java.util.Optional;
  * Traduit une réponse en erreur de l'API en {@link ErreurApiException}.
  * <ul>
  *   <li>4xx : le message de l'{@link ErreurReponse} est repris tel quel ; corps absent ou illisible → message générique ;</li>
+ *   <li>401 : {@link NonAuthentifieException}, l'utilisateur doit se reconnecter ;</li>
  *   <li>5xx : message générique, le détail est journalisé côté serveur mais jamais affiché.</li>
  * </ul>
  */
@@ -41,6 +43,9 @@ public class TraducteurErreursApi implements RestClient.ResponseSpec.ErrorHandle
             throw new ErreurApiException(statut, MESSAGE_ERREUR_SERVEUR);
         }
         String message = messageDe(reponse).orElse(PREFIXE_REQUETE_REFUSEE + statut + ")");
+        if (statut == HttpStatus.UNAUTHORIZED.value()) {
+            throw new NonAuthentifieException(message);
+        }
         throw new ErreurApiException(statut, message);
     }
 

@@ -1,5 +1,7 @@
 package fr.lns.agripartage.web.commun;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -18,6 +20,7 @@ import java.util.Map;
  * <ul>
  *   <li>{@link ErreurApiException} 4xx → même statut (400, 404, 409), message de l'API affiché tel quel ;</li>
  *   <li>{@link ErreurApiException} 5xx → 502, message générique ;</li>
+ *   <li>{@link NonAuthentifieException} (401) → retour à la page de connexion ;</li>
  *   <li>API injoignable ({@link ResourceAccessException}) → 503 ;</li>
  *   <li>paramètre d'adresse illisible ou manquant (ex. {@code ?statut=XYZ}) → 400, nom du paramètre seulement.</li>
  * </ul>
@@ -31,6 +34,7 @@ public class GestionnaireErreursVue {
     private static final Logger LOG = LoggerFactory.getLogger(GestionnaireErreursVue.class);
 
     static final String VUE_ERREUR = "erreur";
+    static final String REDIRECTION_SESSION_EXPIREE = "redirect:/connexion?expiree";
     static final String MESSAGE_API_INJOIGNABLE =
             "Le service AgriPartage est momentanément injoignable. Réessayez dans quelques instants.";
     static final String PREFIXE_PARAMETRE_INVALIDE = "Adresse invalide : la valeur du paramètre « ";
@@ -40,6 +44,13 @@ public class GestionnaireErreursVue {
     public ModelAndView erreurApi(ErreurApiException e) {
         HttpStatus statut = e.estErreurClient() ? statutOuMauvaiseRequete(e.getStatut()) : HttpStatus.BAD_GATEWAY;
         return pageErreur(statut, e.getMessage());
+    }
+
+    /** Jeton expiré ou refusé par l'API : la session du navigateur est fermée, puis retour à la connexion. */
+    @ExceptionHandler(NonAuthentifieException.class)
+    public String sessionExpiree(HttpServletRequest requete) throws ServletException {
+        requete.logout();
+        return REDIRECTION_SESSION_EXPIREE;
     }
 
     @ExceptionHandler(ResourceAccessException.class)

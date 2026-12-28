@@ -24,6 +24,9 @@ services:
       DB_URL: jdbc:postgresql://db:5432/agripartage
       DB_USER: ${DB_USER:-agripartage}
       DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET doit etre defini dans .env}
+      ADMIN_IDENTIFIANT: ${ADMIN_IDENTIFIANT:-admin}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
     ports:
       - "8080:8080"
 
