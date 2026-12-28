@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Matériel ' + ${materiel.numInventaire()})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('materiels')}"></header>
+<main id="contenu">
+    <h1 th:text="${materiel.numInventaire()} + ' – ' + ${materiel.designation()}">MOI-01 – Moissonneuse</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <section class="fiche">
+        <dl>
+            <dt>État</dt>
+            <dd><span class="badge" th:classappend="${classesEtat[materiel.etat()]}"
+                      th:text="${materiel.etat().libelle}">disponible</span></dd>
+            <dt>Type</dt>
+            <dd th:text="${materiel.type().libelle}">automoteur</dd>
+            <dt>Catégorie</dt>
+            <dd><a th:href="@{/categories/{id}(id=${categorie.id()})}" th:text="${categorie.libelle()}">Moissonneuse-batteuse</a></dd>
+            <dt>Responsable</dt>
+            <dd th:text="'Personne #' + ${materiel.idResponsable()}">Personne #1</dd>
+
+            <th:block th:if="${materiel.type().name() == 'AUTOMOTEUR'}">
+                <dt>Puissance</dt>
+                <dd th:text="${materiel.puissanceCh()} + ' ch'">300 ch</dd>
+                <dt>Compteur horaire</dt>
+                <dd th:text="${materiel.compteurHoraire()} + ' h'">2323.0 h</dd>
+                <dt>Immatriculation</dt>
+                <dd th:text="${materiel.immatriculation()} ?: '–'">AB-123-CD</dd>
+            </th:block>
+            <th:block th:unless="${materiel.type().name() == 'AUTOMOTEUR'}">
+                <dt>Largeur de travail</dt>
+                <dd th:text="${materiel.largeurTravailM()} + ' m'">2.10 m</dd>
+                <dt>Puissance minimale du tracteur</dt>
+                <dd th:text="${materiel.puissanceMinCh()} + ' ch'">120 ch</dd>
+            </th:block>
+
+            <dt>Marque / modèle</dt>
+            <dd th:text="${(materiel.marque() ?: '–') + ' / ' + (materiel.modele() ?: '–')}">Claas / Lexion</dd>
+            <dt>Achat</dt>
+            <dd>
+                <span th:text="${materiel.dateAchat() != null} ? ${#temporals.format(materiel.dateAchat(), 'dd/MM/yyyy')} : '–'">01/06/2020</span>
+                <span th:if="${materiel.prixAchat() != null}"
+                      th:text="' – ' + ${#numbers.formatDecimal(materiel.prixAchat(), 1, 'WHITESPACE', 2, 'COMMA')} + ' € HT'"></span>
+            </dd>
+        </dl>
+    </section>
+
+    <section class="fiche">
+        <h2>Coût d'entretien annuel</h2>
+        <form class="filtre-inline" method="get" th:action="@{/materiels/{num}(num=${materiel.numInventaire()})}">
+            <div class="champ">
+                <label for="annee">Année</label>
+                <input id="annee" name="annee" type="number" min="1900" max="9999" th:value="${annee}" required>
+            </div>
+            <button type="submit">Calculer</button>
+        </form>
+        <p th:if="${coutEntretien != null}">
+            Pièces et main-d'œuvre des interventions de <strong th:text="${annee}">2026</strong> :
+            <strong class="montant"
+                    th:text="${#numbers.formatDecimal(coutEntretien, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'">420,50 €</strong>
+        </p>
+        <p th:if="${erreurCout}" class="message message-erreur" role="alert" th:text="${erreurCout}"></p>
+    </section>
+
+    <section class="fiche" th:if="${materiel.etat().name() != 'REFORME'}">
+        <h2>Changer l'état</h2>
+        <form class="filtre-inline" method="post"
+              th:action="@{/materiels/{num}/etat(num=${materiel.numInventaire()})}">
+            <div class="champ">
+                <label for="nouvelEtat">Nouvel état</label>
+                <select id="nouvelEtat" name="etat">
+                    <option th:each="e : ${etats}" th:value="${e}" th:text="${e.libelle}"
+                            th:selected="${e == materiel.etat()}">disponible</option>
+                </select>
+            </div>
+            <button type="submit">Enregistrer l'état</button>
+        </form>
+        <p><small>La réforme est définitive : le matériel ne pourra plus être réservé ni utilisé (RG13).</small></p>
+    </section>
+    <p th:if="${materiel.etat().name() == 'REFORME'}">
+        Matériel réformé : son état ne peut plus changer et il ne peut plus être réservé ni utilisé (RG13).
+    </p>
+
+    <div class="actions-ligne">
+        <a th:href="@{/materiels/{num}/modifier(num=${materiel.numInventaire()})}" class="bouton">Modifier</a>
+        <a th:href="@{/reservations(numInventaire=${materiel.numInventaire()})}" class="bouton bouton-secondaire">Réservations</a>
+        <a th:href="@{/bons-travail(numInventaire=${materiel.numInventaire()})}" class="bouton bouton-secondaire">Bons de travail</a>
+        <form method="post" th:action="@{/materiels/{num}/supprimer(num=${materiel.numInventaire()})}">
+            <button type="submit" class="bouton-danger">Supprimer</button>
+        </form>
+        <a th:href="@{/materiels}" class="bouton bouton-secondaire">Tout le parc</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
