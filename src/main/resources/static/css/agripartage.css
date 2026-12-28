@@ -139,6 +139,13 @@ button:hover, .bouton:hover { background: var(--vert-fonce); }
     margin-top: 1rem;
 }
 
+.actions-tableau {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+}
+
 .bouton-secondaire {
     background: #5b6357;
 }
