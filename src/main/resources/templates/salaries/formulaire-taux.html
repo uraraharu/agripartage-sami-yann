@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Taux horaire ' + ${taux.annee})}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('salaries')}"></header>
+<main id="contenu">
+    <h1 th:text="'Corriger le taux horaire ' + ${taux.annee} + ' de ' + ${salarie.prenom()} + ' ' + ${salarie.nom()}">
+        Taux horaire
+    </h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <form method="post" th:object="${taux}"
+          th:action="@{/salaries/{m}/taux/{a}(m=${salarie.matricule()},a=${taux.annee})}">
+
+        <div class="champ">
+            <label for="annee">Année</label>
+            <input id="annee" type="number" th:field="*{annee}" readonly>
+        </div>
+
+        <div class="champ">
+            <label for="tauxHoraire">Taux horaire HT (€/h)</label>
+            <input id="tauxHoraire" type="number" step="0.01" min="0.01" th:field="*{tauxHoraire}" required>
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit">Enregistrer</button>
+            <a th:href="@{/salaries/{m}(m=${salarie.matricule()})}" class="bouton bouton-secondaire">Retour à la fiche</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
