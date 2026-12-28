@@ -85,6 +85,8 @@
         <a th:href="@{/materiels/{num}/modifier(num=${materiel.numInventaire()})}" class="bouton">Modifier</a>
         <a th:href="@{/reservations(numInventaire=${materiel.numInventaire()})}" class="bouton bouton-secondaire">Réservations</a>
         <a th:href="@{/bons-travail(numInventaire=${materiel.numInventaire()})}" class="bouton bouton-secondaire">Bons de travail</a>
+        <a th:if="${materiel.etat().name() != 'REFORME'}"
+           th:href="@{/bons-travail/nouveau(numInventaire=${materiel.numInventaire()})}" class="bouton">Saisir un bon</a>
         <form method="post" th:action="@{/materiels/{num}/supprimer(num=${materiel.numInventaire()})}">
             <button type="submit" class="bouton-danger">Supprimer</button>
         </form>
