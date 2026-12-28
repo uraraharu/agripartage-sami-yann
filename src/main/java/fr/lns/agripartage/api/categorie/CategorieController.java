@@ -55,4 +55,27 @@ public class CategorieController {
     public void supprimer(@PathVariable Integer id) {
         service.supprimer(id);
     }
+
+    @GetMapping("/{id}/tarifs")
+    public List<TarifDTO> listerTarifs(@PathVariable Integer id) {
+        return service.listerTarifs(id).stream().map(TarifDTO::depuis).toList();
+    }
+
+    @GetMapping("/{id}/tarifs/{annee}")
+    public TarifDTO trouverTarif(@PathVariable Integer id, @PathVariable int annee) {
+        return TarifDTO.depuis(service.trouverTarif(id, annee));
+    }
+
+    @PostMapping("/{id}/tarifs")
+    public ResponseEntity<TarifDTO> ajouterTarif(@PathVariable Integer id, @RequestBody TarifDTO donnees) {
+        Tarif tarif = service.ajouterTarif(id, donnees);
+        return ResponseEntity.created(URI.create(CHEMIN + "/" + id + "/tarifs/" + tarif.getAnnee()))
+                .body(TarifDTO.depuis(tarif));
+    }
+
+    @PutMapping("/{id}/tarifs/{annee}")
+    public TarifDTO modifierTarif(@PathVariable Integer id, @PathVariable int annee,
+                                  @RequestBody TarifDTO donnees) {
+        return TarifDTO.depuis(service.modifierTarif(id, annee, donnees));
+    }
 }
