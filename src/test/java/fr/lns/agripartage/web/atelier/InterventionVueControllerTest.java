@@ -67,7 +67,7 @@ class InterventionVueControllerTest {
                 .andExpect(model().attribute("interventions", hasSize(1)))
                 .andExpect(model().attribute("numInventaire", "TRAC-01"))
                 .andExpect(content().string(containsString("INT-01")))
-                .andExpect(content().string(containsString("92.50")));
+                .andExpect(content().string(containsString("92,50")));
     }
 
     @Test
@@ -82,8 +82,8 @@ class InterventionVueControllerTest {
                 .andExpect(view().name("interventions/detail"))
                 .andExpect(content().string(containsString("Vidange et graissage")))
                 .andExpect(content().string(containsString("Filtre à huile")))
-                .andExpect(content().string(containsString("62.50")))
-                .andExpect(content().string(containsString("92.50")));
+                .andExpect(content().string(containsString("62,50")))
+                .andExpect(content().string(containsString("92,50")));
     }
 
     @Test

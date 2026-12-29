@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Générer une facture')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('factures')}"></header>
+<main id="contenu">
+    <p class="fil"><a th:href="@{/factures}">Factures</a> › Génération</p>
+    <h1>Générer la facture du mois</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <p class="aide">
+        La facture regroupe les bons non facturés de l'exploitation pour le mois choisi, plus les franchises de casse.
+        Le mois doit être terminé, et une exploitation n'a qu'une facture par mois. Le numéro suit le dernier de
+        l'année d'émission. L'échéance est fixée à 30 jours.
+    </p>
+
+    <form method="post" th:action="@{/factures/generation}" th:object="${formulaire}">
+        <div class="champ">
+            <label for="siret">Exploitation</label>
+            <select id="siret" th:field="*{siret}" required>
+                <option value="">— Choisir —</option>
+                <option th:each="e : ${exploitations}" th:value="${e.siret}"
+                        th:text="${e.raisonSociale} + ' (' + ${e.siret} + ')'">GAEC des Trois Chênes</option>
+            </select>
+        </div>
+        <div class="champ">
+            <label for="mois">Mois facturé</label>
+            <input id="mois" type="month" th:field="*{mois}" required>
+        </div>
+        <div class="champ">
+            <label for="dateEmission">Date d'émission <span class="facultatif">(facultatif : aujourd'hui par défaut)</span></label>
+            <input id="dateEmission" type="date" th:field="*{dateEmission}">
+        </div>
+        <div class="actions">
+            <button type="submit">Générer la facture</button>
+            <a th:href="@{/factures}">Annuler</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
