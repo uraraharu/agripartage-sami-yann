@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * Traduit les exceptions levées par les services et les entités en réponses HTTP.
  * <ul>
  *   <li>{@link RessourceIntrouvableException} → 404</li>
+ *   <li>{@link AuthentificationRefuseeException} → 401</li>
  *   <li>{@link IllegalArgumentException} (donnée invalide) → 400</li>
  *   <li>{@link IllegalStateException} (opération impossible dans l'état courant) → 409</li>
  * </ul>
@@ -32,6 +33,11 @@ public class GestionnaireErreurs {
     @ExceptionHandler(RessourceIntrouvableException.class)
     public ResponseEntity<ErreurReponse> introuvable(RessourceIntrouvableException e) {
         return reponse(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(AuthentificationRefuseeException.class)
+    public ResponseEntity<ErreurReponse> authentificationRefusee(AuthentificationRefuseeException e) {
+        return reponse(HttpStatus.UNAUTHORIZED, e.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

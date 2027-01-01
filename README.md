@@ -54,6 +54,8 @@ Variables utilisées par [application.properties](src/main/resources/application
 - `DB_USER` (par défaut `agripartage`)
 - `DB_PASSWORD` (obligatoire)
 - `DB_URL` (par défaut `jdbc:postgresql://localhost:5432/agripartage` en local, configuré sur `db:5432` dans Docker Compose)
+- `JWT_SECRET` (obligatoire, 32 caractères au moins : `openssl rand -base64 48`) : signature des jetons de connexion
+- `ADMIN_IDENTIFIANT` (par défaut `admin`) et `ADMIN_MOT_DE_PASSE` (12 caractères au moins) : compte créé au premier démarrage, si aucun compte n'existe
 
 ### Démarrage avec Docker Compose
 
@@ -61,7 +63,7 @@ Variables utilisées par [application.properties](src/main/resources/application
 docker compose up --build
 ```
 
-L'application est ensuite accessible sur `http://localhost:8080`, et l'interface interactive **Swagger UI** sur `http://localhost:8080/swagger-ui.html`.
+L'application est ensuite accessible sur `http://localhost:8080`, et l'interface interactive **Swagger UI** sur `http://localhost:8080/swagger-ui.html`. Les deux demandent une connexion ; pour essayer l'API dans Swagger UI, obtenir un jeton avec `POST /api/connexion` puis le coller dans « Authorize ».
 
 ### Démarrage en développement (base PostgreSQL en conteneur + JVM locale)
 

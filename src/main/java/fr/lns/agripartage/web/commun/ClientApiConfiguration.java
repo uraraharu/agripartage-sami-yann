@@ -9,7 +9,8 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Client HTTP commun de la couche web : un {@link RestClient} dont l'URL de base est
- * {@code agripartage.api.url} et dont toute réponse en erreur devient une {@link ErreurApiException}.
+ * {@code agripartage.api.url} et dont toute réponse en erreur devient une {@link ErreurApiException}
+ * (ou une {@link NonAuthentifieException} pour un 401). Il transmet le jeton de l'utilisateur connecté.
  * <p>
  * Chaque {@code <Feature>ClientApi} reçoit ce client par injection et n'appelle que des chemins
  * relatifs ({@code /api/<features>}). Les délais de connexion et de lecture sont fixés par
@@ -24,6 +25,7 @@ public class ClientApiConfiguration {
         return constructeur
                 .baseUrl(proprietes.url())
                 .defaultStatusHandler(HttpStatusCode::isError, new TraducteurErreursApi(lecteurJson))
+                .requestInterceptor(new TransmissionJeton())
                 .build();
     }
 }

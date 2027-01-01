@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Connexion')}"></head>
+<body>
+<header class="entete">
+    <span class="marque">AgriPartage</span>
+</header>
+<main id="contenu">
+    <h1>Connexion</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+    <form method="post" th:action="@{/connexion}">
+        <div class="champ">
+            <label for="identifiant">Identifiant</label>
+            <input id="identifiant" name="identifiant" type="text" autocomplete="username"
+                   autocapitalize="none" spellcheck="false" required autofocus>
+        </div>
+        <div class="champ">
+            <label for="motDePasse">Mot de passe</label>
+            <input id="motDePasse" name="motDePasse" type="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit">Se connecter</button>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
