@@ -2,7 +2,7 @@
 
 Application de gestion du matériel agricole partagé d'une **CUMA** (*Coopérative d'Utilisation de Matériel Agricole*), réalisée dans le cadre du **BTS SIO SLAM 2** par **Sami** ([@SLONG3RAS](https://github.com/SLONG3RAS)) et **Yann** ([@uraraharu](https://github.com/uraraharu)).
 
-Le projet couvre la modélisation métier, une **API REST** complète (Lot 1), et prépare l'interface web Thymeleaf (Lot 2), la sécurité (Lot 3) et la mise en production (Lot 4).
+Le projet couvre la modélisation métier, une **API REST** complète (Lot 1), l'interface web Thymeleaf (Lot 2), la sécurité et le contrôle d'accès par rôle (Lot 3) et la documentation/mise en production (Lot 4).
 
 ---
 
@@ -89,6 +89,8 @@ Chaque push et pull request vers `main` exécute cette vérification automatique
 
 ## Documentation
 
+- [Guide d'installation et de déploiement](docs/guide-installation.md)
+- [Guide utilisateur par rôle](docs/guide-utilisateur.md)
 - [Plan de répartition du travail](docs/repartition-travail.md)
 - [Dictionnaire des données et règles RG1 à RG52](docs/analyse/dictionnaire_des_donnees.md)
 - [Données calculées, synonymes et anomalies](docs/analyse/donnees_calculees_synonymes_anomalies.md)
