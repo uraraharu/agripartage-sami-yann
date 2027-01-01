@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{fragments/mise-en-page :: tete('Accueil')}"></head>
 <body>
 <header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
@@ -12,7 +12,7 @@
     <div th:replace="~{fragments/messages :: messages}"></div>
 
     <section class="grille-indicateurs" aria-label="Indicateurs du jour">
-        <article class="carte-indicateur">
+        <article class="carte-indicateur" th:if="${peutVoirReservations == null or peutVoirReservations}">
             <h2>Réservations du jour</h2>
             <p class="indicateur-valeur" th:text="${reservationsDuJour != null ? #lists.size(reservationsDuJour) : 0}">0</p>
             <p><a th:href="@{/reservations}">Voir toutes les réservations</a></p>
@@ -23,7 +23,7 @@
             <p class="indicateur-valeur" th:text="${materielsEnPanne != null ? #lists.size(materielsEnPanne) : 0}">0</p>
             <p><a th:href="@{/materiels}">Consulter le parc matériel</a></p>
         </article>
-        <article class="carte-indicateur"
+        <article class="carte-indicateur" th:if="${peutVoirFactures == null or peutVoirFactures}"
                  th:classappend="${!#lists.isEmpty(facturesEnRetard)} ? ' carte-indicateur-alerte'">
             <h2>Factures en retard</h2>
             <p class="indicateur-valeur" th:text="${facturesEnRetard != null ? #lists.size(facturesEnRetard) : 0}">0</p>
@@ -31,10 +31,11 @@
         </article>
     </section>
 
-    <section class="tableau-section">
+    <section class="tableau-section" th:if="${peutVoirReservations == null or peutVoirReservations}">
         <div class="barre-actions">
             <h2>Réservations du jour</h2>
-            <a th:href="@{/reservations/nouvelle}" class="bouton">Nouvelle réservation</a>
+            <a sec:authorize="hasAnyRole('ADHERENT','RESPONSABLE_MATERIEL','ADMINISTRATEUR')"
+               th:href="@{/reservations/nouvelle}" class="bouton">Nouvelle réservation</a>
         </div>
         <p th:if="${#lists.isEmpty(reservationsDuJour)}" class="vide">Aucune réservation prévue aujourd'hui.</p>
         <table th:unless="${#lists.isEmpty(reservationsDuJour)}">
@@ -66,7 +67,8 @@
     <section class="tableau-section">
         <div class="barre-actions">
             <h2>Matériels en panne</h2>
-            <a th:href="@{/interventions/nouveau}" class="bouton bouton-secondaire">Déclarer une intervention</a>
+            <a sec:authorize="hasAnyRole('MECANICIEN','ADMINISTRATEUR')"
+               th:href="@{/interventions/nouveau}" class="bouton bouton-secondaire">Déclarer une intervention</a>
         </div>
         <p th:if="${#lists.isEmpty(materielsEnPanne)}" class="vide">Aucun matériel en panne signalé.</p>
         <table th:unless="${#lists.isEmpty(materielsEnPanne)}">
@@ -89,7 +91,7 @@
         </table>
     </section>
 
-    <section class="tableau-section">
+    <section class="tableau-section" th:if="${peutVoirFactures == null or peutVoirFactures}">
         <div class="barre-actions">
             <h2>Factures en retard</h2>
             <a th:href="@{/factures(statut='EN_RETARD')}" class="bouton bouton-secondaire">Gérer les impayés</a>

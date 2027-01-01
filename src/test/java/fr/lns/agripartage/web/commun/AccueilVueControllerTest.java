@@ -1,5 +1,6 @@
 package fr.lns.agripartage.web.commun;
 
+import fr.lns.agripartage.api.compte.Role;
 import fr.lns.agripartage.api.facture.FactureDTO;
 import fr.lns.agripartage.api.facture.StatutFacture;
 import fr.lns.agripartage.api.materiel.EtatMateriel;
@@ -10,11 +11,16 @@ import fr.lns.agripartage.api.reservation.ReservationDTO;
 import fr.lns.agripartage.web.facture.FactureClientApi;
 import fr.lns.agripartage.web.materiel.MaterielClientApi;
 import fr.lns.agripartage.web.reservation.ReservationClientApi;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,6 +32,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -50,14 +57,28 @@ class AccueilVueControllerTest {
     @MockitoBean
     private FactureClientApi factureClient;
 
+    @AfterEach
+    void nettoyerContexte() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private static Authentication connecterComme(String identifiant, Role role) {
+        UtilisateurConnecte utilisateur = new UtilisateurConnecte(identifiant, null, null, role, "jeton");
+        Authentication auth = UsernamePasswordAuthenticationToken.authenticated(
+                utilisateur, null, List.of(new SimpleGrantedAuthority(role.autorite())));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+        return auth;
+    }
+
     @Test
     @DisplayName("GET / affiche le tableau de bord dans la mise en page commune (vides par défaut)")
     void accueil_miseEnPageCommune() throws Exception {
+        Authentication admin = connecterComme("admin", Role.ADMINISTRATEUR);
         when(reservationClient.lister()).thenReturn(List.of());
         when(materielClient.lister(EtatMateriel.EN_PANNE)).thenReturn(List.of());
         when(factureClient.listerEnRetard()).thenReturn(List.of());
 
-        mvc.perform(get("/"))
+        mvc.perform(get("/").principal(admin))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accueil"))
                 .andExpect(content().string(containsString("<title>Accueil – AgriPartage</title>")))
@@ -72,8 +93,25 @@ class AccueilVueControllerTest {
     }
 
     @Test
+    @DisplayName("GET / en mécanicien masque les réservations, les factures et leurs menus")
+    void accueil_mecanicien_masqueReservationsEtFactures() throws Exception {
+        Authentication mecanicien = connecterComme("paul", Role.MECANICIEN);
+        when(materielClient.lister(EtatMateriel.EN_PANNE)).thenReturn(List.of());
+
+        mvc.perform(get("/").principal(mecanicien))
+                .andExpect(status().isOk())
+                .andExpect(view().name("accueil"))
+                .andExpect(content().string(containsString("Matériels en panne")))
+                .andExpect(content().string(not(containsString("Factures en retard"))))
+                .andExpect(content().string(not(containsString("href=\"/factures\""))));
+
+        verifyNoInteractions(reservationClient, factureClient);
+    }
+
+    @Test
     @DisplayName("GET / filtre les réservations actives du jour et affiche pannes et retards")
     void accueil_afficheDonneesDuTableauDeBord() throws Exception {
+        Authentication admin = connecterComme("admin", Role.ADMINISTRATEUR);
         LocalDate aujourdhui = LocalDate.now();
         ReservationDTO duJour = new ReservationDTO(
                 "R-0101", aujourdhui.minusDays(2).atTime(9, 0),
@@ -108,7 +146,7 @@ class AccueilVueControllerTest {
         when(materielClient.lister(EtatMateriel.EN_PANNE)).thenReturn(List.of(enPanne));
         when(factureClient.listerEnRetard()).thenReturn(List.of(enRetard));
 
-        mvc.perform(get("/"))
+        mvc.perform(get("/").principal(admin))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accueil"))
                 .andExpect(model().attribute("reservationsDuJour", hasSize(2)))
@@ -127,9 +165,10 @@ class AccueilVueControllerTest {
     @Test
     @DisplayName("GET / délègue les erreurs API au gestionnaire d'erreurs commun")
     void accueil_erreurApi_affichePageErreur() throws Exception {
+        Authentication admin = connecterComme("admin", Role.ADMINISTRATEUR);
         when(reservationClient.lister()).thenThrow(new ErreurApiException(503, "Service indisponible"));
 
-        mvc.perform(get("/"))
+        mvc.perform(get("/").principal(admin))
                 .andExpect(status().isBadGateway())
                 .andExpect(view().name("erreur"))
                 .andExpect(content().string(containsString("Service indisponible")));
@@ -138,11 +177,12 @@ class AccueilVueControllerTest {
     @Test
     @DisplayName("Un message de succès en attribut flash est affiché par le fragment messages")
     void accueil_messageSucces_affiche() throws Exception {
+        Authentication admin = connecterComme("admin", Role.ADMINISTRATEUR);
         when(reservationClient.lister()).thenReturn(List.of());
         when(materielClient.lister(EtatMateriel.EN_PANNE)).thenReturn(List.of());
         when(factureClient.listerEnRetard()).thenReturn(List.of());
 
-        mvc.perform(get("/").flashAttr(MessagesVue.SUCCES, "Réservation enregistrée"))
+        mvc.perform(get("/").principal(admin).flashAttr(MessagesVue.SUCCES, "Réservation enregistrée"))
                 .andExpect(status().isOk())
                 .andExpect(flash().attributeCount(0))
                 .andExpect(content().string(containsString("role=\"status\"")))

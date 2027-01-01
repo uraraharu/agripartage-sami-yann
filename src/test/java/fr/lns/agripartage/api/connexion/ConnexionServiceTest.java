@@ -3,6 +3,7 @@ package fr.lns.agripartage.api.connexion;
 import fr.lns.agripartage.api.commun.AuthentificationRefuseeException;
 import fr.lns.agripartage.api.compte.Compte;
 import fr.lns.agripartage.api.compte.CompteRepository;
+import fr.lns.agripartage.api.compte.Role;
 import fr.lns.agripartage.api.salarie.Poste;
 import fr.lns.agripartage.api.salarie.Salarie;
 import fr.lns.agripartage.api.securite.JetonService;
@@ -41,7 +42,7 @@ class ConnexionServiceTest {
         Compte paul = new Compte("paul", encodeur.encode(MOT_DE_PASSE),
                 new Salarie("S01", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN));
         when(repository.findByIdentifiant("paul")).thenReturn(Optional.of(paul));
-        when(jetons.delivrer("paul", null, "S01")).thenReturn("le-jeton");
+        when(jetons.delivrer("paul", null, "S01", Role.MECANICIEN)).thenReturn("le-jeton");
     }
 
     private void verifierRefus(String identifiant, String motDePasse) {
@@ -55,7 +56,7 @@ class ConnexionServiceTest {
     @DisplayName("bon mot de passe : jeton au nom du titulaire, identifiant insensible à la casse")
     void connecter_accepte() {
         assertThat(service.connecter(new DemandeConnexionDTO(" Paul ", MOT_DE_PASSE)))
-                .isEqualTo(new JetonDTO("le-jeton", "paul", null, "S01"));
+                .isEqualTo(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN));
     }
 
     @Test

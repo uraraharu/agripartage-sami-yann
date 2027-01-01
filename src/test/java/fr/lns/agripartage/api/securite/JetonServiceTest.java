@@ -1,5 +1,6 @@
 package fr.lns.agripartage.api.securite;
 
+import fr.lns.agripartage.api.compte.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -39,6 +40,17 @@ class JetonServiceTest {
         assertThat(jeton.getClaimAsString(JetonService.MATRICULE_SALARIE)).isEqualTo("S01");
         assertThat(jeton.hasClaim(JetonService.ID_PERSONNE)).isFalse();
         assertThat(Duration.between(jeton.getIssuedAt(), jeton.getExpiresAt())).isEqualTo(Duration.ofHours(1));
+    }
+
+    @Test
+    @DisplayName("le jeton porte aussi le rôle lorsque celui-ci est renseigné")
+    void delivrer_avecRole() {
+        JetonService service = new JetonService(configuration.encodeurJeton(PROPRIETES), PROPRIETES);
+        Jwt jeton = lire(service.delivrer("marie", 4, null, Role.TRESORIERE));
+
+        assertThat(jeton.getSubject()).isEqualTo("marie");
+        assertThat(jeton.getClaimAsString(JetonService.ID_PERSONNE)).isEqualTo("4");
+        assertThat(jeton.getClaimAsString(JetonService.ROLE)).isEqualTo("TRESORIERE");
     }
 
     @Test

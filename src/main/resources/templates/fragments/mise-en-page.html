@@ -23,22 +23,34 @@
     <a class="marque" th:href="@{/}">AgriPartage</a>
     <nav aria-label="Navigation principale">
         <ul>
-            <li><a th:href="@{/exploitations}" th:classappend="${rubrique == 'exploitations'} ? 'actif'"
-                   th:attr="aria-current=${rubrique == 'exploitations'} ? 'page'">Exploitations</a></li>
-            <li><a th:href="@{/salaries}" th:classappend="${rubrique == 'salaries'} ? 'actif'"
-                   th:attr="aria-current=${rubrique == 'salaries'} ? 'page'">Salariés</a></li>
-            <li><a th:href="@{/categories}" th:classappend="${rubrique == 'categories'} ? 'actif'"
-                   th:attr="aria-current=${rubrique == 'categories'} ? 'page'">Catégories et tarifs</a></li>
+            <li sec:authorize="hasAnyRole('ADHERENT','RESPONSABLE_MATERIEL','TRESORIERE','ADMINISTRATEUR')">
+                <a th:href="@{/exploitations}" th:classappend="${rubrique == 'exploitations'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'exploitations'} ? 'page'">Exploitations</a>
+            </li>
+            <li sec:authorize="hasAnyRole('TRESORIERE','MECANICIEN','ADMINISTRATEUR')">
+                <a th:href="@{/salaries}" th:classappend="${rubrique == 'salaries'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'salaries'} ? 'page'">Salariés</a>
+            </li>
+            <li sec:authorize="hasAnyRole('TRESORIERE','RESPONSABLE_MATERIEL','ADMINISTRATEUR')">
+                <a th:href="@{/categories}" th:classappend="${rubrique == 'categories'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'categories'} ? 'page'">Catégories et tarifs</a>
+            </li>
             <li><a th:href="@{/materiels}" th:classappend="${rubrique == 'materiels'} ? 'actif'"
                    th:attr="aria-current=${rubrique == 'materiels'} ? 'page'">Matériel</a></li>
-            <li><a th:href="@{/reservations}" th:classappend="${rubrique == 'reservations'} ? 'actif'"
-                   th:attr="aria-current=${rubrique == 'reservations'} ? 'page'">Réservations</a></li>
+            <li sec:authorize="hasAnyRole('ADHERENT','RESPONSABLE_MATERIEL','ADMINISTRATEUR')">
+                <a th:href="@{/reservations}" th:classappend="${rubrique == 'reservations'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'reservations'} ? 'page'">Réservations</a>
+            </li>
             <li><a th:href="@{/bons-travail}" th:classappend="${rubrique == 'bons-travail'} ? 'actif'"
                    th:attr="aria-current=${rubrique == 'bons-travail'} ? 'page'">Bons de travail</a></li>
-            <li><a th:href="@{/interventions}" th:classappend="${rubrique == 'interventions'} ? 'actif'"
-                   th:attr="aria-current=${rubrique == 'interventions'} ? 'page'">Atelier</a></li>
-            <li><a th:href="@{/factures}" th:classappend="${rubrique == 'factures'} ? 'actif'"
-                   th:attr="aria-current=${rubrique == 'factures'} ? 'page'">Facturation</a></li>
+            <li sec:authorize="hasAnyRole('MECANICIEN','ADMINISTRATEUR')">
+                <a th:href="@{/interventions}" th:classappend="${rubrique == 'interventions'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'interventions'} ? 'page'">Atelier</a>
+            </li>
+            <li sec:authorize="hasAnyRole('ADHERENT','RESPONSABLE_MATERIEL','TRESORIERE','ADMINISTRATEUR')">
+                <a th:href="@{/factures}" th:classappend="${rubrique == 'factures'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'factures'} ? 'page'">Facturation</a>
+            </li>
         </ul>
     </nav>
     <form sec:authorize="isAuthenticated()" class="session" method="post" th:action="@{/deconnexion}">
