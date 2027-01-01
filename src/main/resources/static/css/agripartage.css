@@ -256,3 +256,48 @@ tfoot tr.total th, tfoot tr.total td { font-size: 1.1rem; font-weight: 700; bord
 .encart h2 { margin-top: 0; }
 
 .message-alerte { background: var(--alerte-fond); border-color: var(--alerte-bordure); }
+
+/* ---------- Tableau de bord (tâche W10) ---------- */
+
+.grille-indicateurs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+    margin: 1.25rem 0 2rem;
+}
+
+.carte-indicateur {
+    background: #fff;
+    border: 1px solid var(--bordure);
+    border-top: 4px solid var(--vert);
+    border-radius: 4px;
+    padding: 1rem 1.25rem;
+}
+
+.carte-indicateur-alerte {
+    border-top-color: var(--erreur-texte);
+}
+
+.carte-indicateur h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+}
+
+.indicateur-valeur {
+    margin: 0 0 0.5rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--vert-fonce);
+}
+
+.carte-indicateur-alerte .indicateur-valeur {
+    color: var(--erreur-texte);
+}
+
+.tableau-section {
+    margin-bottom: 2rem;
+}
+
+.tableau-section h2 {
+    margin: 0;
+}
