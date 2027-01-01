@@ -10,6 +10,9 @@ import fr.lns.agripartage.api.reservation.Reservation;
 import fr.lns.agripartage.api.reservation.ReservationService;
 import fr.lns.agripartage.api.salarie.Salarie;
 import fr.lns.agripartage.api.salarie.SalarieService;
+import fr.lns.agripartage.api.securite.ControleAccesMetier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,30 +39,69 @@ public class BonTravailService {
     private final PersonneService personneService;
     private final ReservationService reservationService;
     private final SalarieService salarieService;
+    private final ControleAccesMetier controleAcces;
 
     public BonTravailService(BonTravailRepository repository,
                              MaterielRepository materielRepository,
                              PersonneService personneService,
                              ReservationService reservationService,
                              SalarieService salarieService) {
+        this(repository, materielRepository, personneService, reservationService, salarieService,
+                (ControleAccesMetier) null);
+    }
+
+    @Autowired
+    BonTravailService(BonTravailRepository repository,
+                      MaterielRepository materielRepository,
+                      PersonneService personneService,
+                      ReservationService reservationService,
+                      SalarieService salarieService,
+                      ObjectProvider<ControleAccesMetier> accesProvider) {
+        this(repository, materielRepository, personneService, reservationService, salarieService,
+                accesProvider != null ? accesProvider.getIfAvailable() : null);
+    }
+
+    private BonTravailService(BonTravailRepository repository,
+                              MaterielRepository materielRepository,
+                              PersonneService personneService,
+                              ReservationService reservationService,
+                              SalarieService salarieService,
+                              ControleAccesMetier controleAcces) {
         this.repository = repository;
         this.materielRepository = materielRepository;
         this.personneService = personneService;
         this.reservationService = reservationService;
         this.salarieService = salarieService;
+        this.controleAcces = controleAcces;
     }
 
     public List<BonTravail> lister() {
-        return preparer(repository.findAll(TRI_PAR_DATE));
+        List<BonTravail> bons = repository.findAll(TRI_PAR_DATE);
+        if (controleAcces != null) {
+            bons = bons.stream()
+                    .filter(controleAcces::peutVoirBonTravail)
+                    .toList();
+        }
+        return preparer(bons);
     }
 
     public List<BonTravail> listerParMateriel(String numInventaire) {
         Materiel materiel = chargerMateriel(numInventaire);
-        return preparer(repository.findByMaterielNumInventaireOrderByDateBonAscNumBonAsc(materiel.getNumInventaire()));
+        List<BonTravail> bons = repository.findByMaterielNumInventaireOrderByDateBonAscNumBonAsc(materiel.getNumInventaire());
+        if (controleAcces != null) {
+            bons = bons.stream()
+                    .filter(controleAcces::peutVoirBonTravail)
+                    .toList();
+        }
+        return preparer(bons);
     }
 
     public BonTravail trouver(String numBon) {
-        return preparer(chargerBon(numBon));
+        BonTravail bon = chargerBon(numBon);
+        if (controleAcces != null) {
+            controleAcces.verifierAccesBonTravail(bon);
+        }
+        return preparer(bon);
     }
 
     /**
@@ -75,9 +117,13 @@ public class BonTravailService {
         if (mois == null) {
             throw new IllegalArgumentException("Le mois est obligatoire");
         }
+        String siretNormalise = siret.strip();
+        if (controleAcces != null) {
+            controleAcces.verifierAccesExploitation(siretNormalise);
+        }
         List<BonTravail> bons = repository
                 .findByRedacteurExploitationSiretAndDateBonBetweenAndFactureIsNullOrderByDateBonAscNumBonAsc(
-                        siret.strip(), mois.atDay(1), mois.atEndOfMonth());
+                        siretNormalise, mois.atDay(1), mois.atEndOfMonth());
         return preparer(bons);
     }
 
@@ -86,6 +132,9 @@ public class BonTravailService {
     public BonTravail creer(BonTravailDTO donnees) {
         Materiel materiel = chargerMateriel(donnees.numInventaireMateriel());
         Personne redacteur = chargerRedacteur(donnees.idRedacteur());
+        if (controleAcces != null) {
+            controleAcces.verifierCreationBonTravail(redacteur);
+        }
         BonTravail bon = new BonTravail(donnees.numBon(), materiel, redacteur, donnees.dateBon(),
                 donnees.quantiteRealisee(), donnees.compteurDepart(), donnees.compteurRetour());
         if (repository.existsById(bon.getNumBon())) {
@@ -107,6 +156,9 @@ public class BonTravailService {
     public BonTravail modifier(String numBon, BonTravailDTO donnees) {
         Identifiants.verifierCoherence("Le numéro de bon", numBon, donnees.numBon());
         BonTravail bon = chargerBon(numBon);
+        if (controleAcces != null) {
+            controleAcces.verifierAccesBonTravail(bon);
+        }
         verifierChampsFigesInchanges(bon, donnees);
 
         String nouvelleReservation = normaliser(donnees.numReservation());
@@ -129,6 +181,9 @@ public class BonTravailService {
     @Transactional
     public void supprimer(String numBon) {
         BonTravail bon = chargerBon(numBon);
+        if (controleAcces != null) {
+            controleAcces.verifierAccesBonTravail(bon);
+        }
         bon.detacherReservation();
         repository.delete(bon);
     }

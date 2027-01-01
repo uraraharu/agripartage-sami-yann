@@ -56,7 +56,7 @@ public class ReservationController {
 
     @PutMapping("/{numReservation}/confirmer")
     public ReservationDTO confirmer(@PathVariable String numReservation,
-                                    @RequestParam Integer idConfirmateur) {
+                                    @RequestParam(required = false) Integer idConfirmateur) {
         return ReservationDTO.depuis(service.confirmer(numReservation, idConfirmateur));
     }
 

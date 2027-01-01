@@ -53,13 +53,14 @@
         </ul>
     </section>
 
-    <section th:if="${reservation.statut().name() == 'DEMANDEE'}" class="fiche">
+    <section th:if="${reservation.statut().name() == 'DEMANDEE' and (peutConfirmer == null or peutConfirmer)}" class="fiche">
         <h2>Confirmation par le responsable du matériel</h2>
         <form class="filtre-inline" method="post"
               th:action="@{/reservations/{num}/confirmer(num=${reservation.numReservation()})}">
             <div class="champ">
                 <label for="idConfirmateur">Identifiant du responsable confirmateur</label>
-                <input id="idConfirmateur" name="idConfirmateur" type="number" min="1" required>
+                <input id="idConfirmateur" name="idConfirmateur" type="number" min="1"
+                       th:value="${idConfirmateurParDefaut}" required>
             </div>
             <button type="submit">Confirmer la réservation</button>
         </form>

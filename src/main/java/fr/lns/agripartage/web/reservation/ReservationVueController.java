@@ -1,9 +1,12 @@
 package fr.lns.agripartage.web.reservation;
 
+import fr.lns.agripartage.api.compte.Role;
 import fr.lns.agripartage.api.reservation.EtatReservation;
 import fr.lns.agripartage.api.reservation.ReservationDTO;
 import fr.lns.agripartage.web.commun.ErreurApiException;
 import fr.lns.agripartage.web.commun.MessagesVue;
+import fr.lns.agripartage.web.commun.UtilisateurConnecte;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -73,14 +76,24 @@ public class ReservationVueController {
     }
 
     @GetMapping("/{numReservation}")
-    public String detail(@PathVariable String numReservation, Model model) {
+    public String detail(@PathVariable String numReservation,
+                         @AuthenticationPrincipal UtilisateurConnecte utilisateur,
+                         Model model) {
         ReservationDTO reservation = clientApi.trouver(numReservation);
         List<ReservationDTO> memeMateriel = clientApi.listerParMateriel(reservation.numInventaireMateriel());
         List<ReservationDTO> conflits = memeMateriel.stream()
                 .filter(autre -> seChevauchent(reservation, autre))
                 .toList();
+        boolean peutConfirmer = utilisateur == null
+                || utilisateur.role() == null
+                || utilisateur.role() == Role.RESPONSABLE_MATERIEL
+                || utilisateur.role() == Role.ADMINISTRATEUR;
         model.addAttribute("reservation", reservation);
         model.addAttribute("conflits", conflits);
+        model.addAttribute("peutConfirmer", peutConfirmer);
+        model.addAttribute("idConfirmateurParDefaut",
+                utilisateur != null && utilisateur.role() == Role.RESPONSABLE_MATERIEL
+                        ? utilisateur.idPersonne() : null);
         return "reservations/detail";
     }
 
@@ -113,14 +126,18 @@ public class ReservationVueController {
     @PostMapping("/{numReservation}/confirmer")
     public String confirmer(@PathVariable String numReservation,
                             @RequestParam(required = false) Integer idConfirmateur,
+                            @AuthenticationPrincipal UtilisateurConnecte utilisateur,
                             RedirectAttributes redirection) {
-        if (idConfirmateur == null) {
+        Integer idConfirmateurEffectif = idConfirmateur != null
+                ? idConfirmateur
+                : (utilisateur != null ? utilisateur.idPersonne() : null);
+        if (idConfirmateurEffectif == null) {
             redirection.addFlashAttribute(MessagesVue.ERREUR,
                     "L'identifiant du responsable confirmateur est obligatoire.");
             return "redirect:" + CHEMIN + "/" + numReservation;
         }
         try {
-            clientApi.confirmer(numReservation, idConfirmateur);
+            clientApi.confirmer(numReservation, idConfirmateurEffectif);
             redirection.addFlashAttribute(MessagesVue.SUCCES,
                     "La réservation " + numReservation + " est confirmée.");
         } catch (ErreurApiException e) {

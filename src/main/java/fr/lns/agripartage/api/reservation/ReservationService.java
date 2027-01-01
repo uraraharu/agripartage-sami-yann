@@ -6,6 +6,9 @@ import fr.lns.agripartage.api.materiel.Materiel;
 import fr.lns.agripartage.api.materiel.MaterielRepository;
 import fr.lns.agripartage.api.personne.Personne;
 import fr.lns.agripartage.api.personne.PersonneService;
+import fr.lns.agripartage.api.securite.ControleAccesMetier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,28 +27,62 @@ public class ReservationService {
     private final ReservationRepository repository;
     private final MaterielRepository materielRepository;
     private final PersonneService personneService;
+    private final ControleAccesMetier controleAcces;
 
     public ReservationService(ReservationRepository repository,
                               MaterielRepository materielRepository,
                               PersonneService personneService) {
+        this(repository, materielRepository, personneService, (ControleAccesMetier) null);
+    }
+
+    @Autowired
+    ReservationService(ReservationRepository repository,
+                       MaterielRepository materielRepository,
+                       PersonneService personneService,
+                       ObjectProvider<ControleAccesMetier> accesProvider) {
+        this(repository, materielRepository, personneService,
+                accesProvider != null ? accesProvider.getIfAvailable() : null);
+    }
+
+    private ReservationService(ReservationRepository repository,
+                               MaterielRepository materielRepository,
+                               PersonneService personneService,
+                               ControleAccesMetier controleAcces) {
         this.repository = repository;
         this.materielRepository = materielRepository;
         this.personneService = personneService;
+        this.controleAcces = controleAcces;
     }
 
     public List<Reservation> lister() {
-        return repository.findAll(Sort.by("dateDemande"));
+        List<Reservation> reservations = repository.findAll(Sort.by("dateDemande"));
+        if (controleAcces == null) {
+            return reservations;
+        }
+        return reservations.stream()
+                .filter(controleAcces::peutVoirReservation)
+                .toList();
     }
 
     public List<Reservation> listerParMateriel(String numInventaire) {
         chargerMateriel(numInventaire);
-        return repository.findByMaterielNumInventaireOrderByDateDemandeAsc(numInventaire.strip());
+        List<Reservation> reservations = repository.findByMaterielNumInventaireOrderByDateDemandeAsc(numInventaire.strip());
+        if (controleAcces == null) {
+            return reservations;
+        }
+        return reservations.stream()
+                .filter(controleAcces::peutVoirReservation)
+                .toList();
     }
 
     public Reservation trouver(String numReservation) {
-        return repository.findAvecDetailsByNumReservation(numReservation)
+        Reservation reservation = repository.findAvecDetailsByNumReservation(numReservation)
                 .orElseThrow(() -> new RessourceIntrouvableException(
                         "Aucune réservation avec le numéro " + numReservation));
+        if (controleAcces != null) {
+            controleAcces.verifierAccesReservation(reservation);
+        }
+        return reservation;
     }
 
     /** {@code statut} et {@code dureeHeures} du DTO sont ignorés : une réservation naît toujours {@code DEMANDEE}. */
@@ -53,6 +90,9 @@ public class ReservationService {
     public Reservation creer(ReservationDTO donnees) {
         Materiel materiel = chargerMateriel(donnees.numInventaireMateriel());
         Personne demandeur = chargerDemandeur(donnees.idDemandeur());
+        if (controleAcces != null) {
+            controleAcces.verifierCreationReservation(demandeur);
+        }
         LocalDateTime dateDemande = donnees.dateDemande() != null ? donnees.dateDemande() : LocalDateTime.now();
 
         Reservation reservation = new Reservation(
@@ -79,11 +119,14 @@ public class ReservationService {
 
     @Transactional
     public Reservation confirmer(String numReservation, Integer idConfirmateur) {
-        if (idConfirmateur == null) {
+        Reservation reservation = trouver(numReservation);
+        Integer idConfirmateurEffectif = controleAcces == null
+                ? idConfirmateur
+                : controleAcces.resoudreEtVerifierConfirmateur(reservation, idConfirmateur);
+        if (idConfirmateurEffectif == null) {
             throw new IllegalArgumentException("L'identifiant de la personne qui confirme est obligatoire");
         }
-        Reservation reservation = trouver(numReservation);
-        Personne confirmateur = personneService.trouver(idConfirmateur);
+        Personne confirmateur = personneService.trouver(idConfirmateurEffectif);
         reservation.confirmer(confirmateur);
         return reservation;
     }
