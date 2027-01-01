@@ -98,7 +98,7 @@ Les tests unitaires, `@DataJpaTest` (H2), `@WebMvcTest` et tests d'intégration 
 mvn -B verify
 ```
 
-Chaque push et pull request vers `main` exécute cette vérification automatiquement via GitHub Actions ([`.github/workflows/blank.yml`](.github/workflows/blank.yml)).
+À chaque push sur `main` et à chaque pull request, GitHub Actions lance ces tests, démarre la configuration de production avec Docker ([`blank.yml`](.github/workflows/blank.yml)) et cherche les failles du code avec CodeQL ([`codeql.yml`](.github/workflows/codeql.yml)). Détails : [Sécurité de la forge GitHub et CI](docs/SECURITE-FORGE.md).
 
 ---
 

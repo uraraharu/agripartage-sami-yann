@@ -1,6 +1,7 @@
 name: CI
 
-# Compile et teste le projet à chaque push et pull request vers main.
+# Compile, teste et démarre l'application complète à chaque push et pull request vers main.
+# L'analyse de sécurité du code est dans codeql.yml.
 on:
   push:
     branches: [ "main" ]
@@ -11,10 +12,16 @@ on:
 permissions:
   contents: read
 
+# Un nouveau push sur une pull request annule l'exécution précédente, devenue inutile.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Garder le nom « build » : c'est le nom du check affiché sur les pull requests.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Récupérer le code
@@ -31,3 +38,15 @@ jobs:
 
       - name: Compiler et tester
         run: mvn -B -ntp verify
+
+  # Construit l'image et démarre la configuration de production (P2) avec des secrets jetables.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Construire l'image, démarrer et vérifier
+        run: bash .github/scripts/verifier-pile.sh

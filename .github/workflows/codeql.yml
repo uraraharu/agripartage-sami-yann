@@ -1,0 +1,49 @@
+name: Sécurité du code
+
+# Cherche les failles dans le code Java et dans les workflows (CodeQL). Résultats : onglet Security du dépôt.
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  # Chaque lundi : de nouvelles failles sont reconnues même si le code n'a pas changé.
+  schedule:
+    - cron: "30 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  codeql:
+    name: codeql (${{ matrix.langage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Nécessaire pour publier les résultats
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        langage: [ java-kotlin, actions ]
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Préparer CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.langage }}
+          build-mode: none
+
+      - name: Analyser
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.langage }}"
