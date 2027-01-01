@@ -1,5 +1,6 @@
 package fr.lns.agripartage.api.securite;
 
+import fr.lns.agripartage.api.compte.Role;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -10,14 +11,15 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 
 /**
- * Délivre les jetons de l'API (JWT signés HS256). Le jeton porte l'identité du titulaire : les règles d'accès
- * (S2, S3) la lisent dans les informations {@link #ID_PERSONNE} et {@link #MATRICULE_SALARIE}.
+ * Délivre les jetons de l'API (JWT signés HS256). Le jeton porte l'identité et le rôle du titulaire :
+ * les règles d'accès (S2, S3) les lisent dans {@link #ID_PERSONNE}, {@link #MATRICULE_SALARIE} et {@link #ROLE}.
  */
 @Service
 public class JetonService {
 
     public static final String ID_PERSONNE = "idPersonne";
     public static final String MATRICULE_SALARIE = "matriculeSalarie";
+    public static final String ROLE = "role";
     static final String EMETTEUR = "agripartage";
 
     private final JwtEncoder encodeur;
@@ -29,6 +31,10 @@ public class JetonService {
     }
 
     public String delivrer(String identifiant, Integer idPersonne, String matriculeSalarie) {
+        return delivrer(identifiant, idPersonne, matriculeSalarie, null);
+    }
+
+    public String delivrer(String identifiant, Integer idPersonne, String matriculeSalarie, Role role) {
         Instant maintenant = Instant.now();
         JwtClaimsSet.Builder contenu = JwtClaimsSet.builder()
                 .issuer(EMETTEUR)
@@ -40,6 +46,9 @@ public class JetonService {
         }
         if (matriculeSalarie != null) {
             contenu.claim(MATRICULE_SALARIE, matriculeSalarie);
+        }
+        if (role != null) {
+            contenu.claim(ROLE, role.name());
         }
         JwsHeader entete = JwsHeader.with(MacAlgorithm.HS256).build();
         return encodeur.encode(JwtEncoderParameters.from(entete, contenu.build())).getTokenValue();

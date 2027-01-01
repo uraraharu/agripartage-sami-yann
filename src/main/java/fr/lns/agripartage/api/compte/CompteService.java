@@ -50,9 +50,10 @@ public class CompteService {
             throw new IllegalArgumentException("Le compte doit être lié à une personne ou à un salarié, pas aux deux");
         }
         String empreinte = hacher(donnees.motDePasse());
+        Role role = donnees.role() != null ? donnees.role() : (pourSalarie ? Role.MECANICIEN : Role.ADHERENT);
         Compte compte = pourSalarie
-                ? new Compte(donnees.identifiant(), empreinte, salarieService.trouver(donnees.matriculeSalarie()))
-                : new Compte(donnees.identifiant(), empreinte, personneService.trouver(donnees.idPersonne()));
+                ? new Compte(donnees.identifiant(), empreinte, salarieService.trouver(donnees.matriculeSalarie()), role)
+                : new Compte(donnees.identifiant(), empreinte, personneService.trouver(donnees.idPersonne()), role);
         verifierUnicite(compte);
         return repository.save(compte);
     }

@@ -4,6 +4,8 @@ import fr.lns.agripartage.api.personne.Personne;
 import fr.lns.agripartage.api.salarie.Salarie;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -41,6 +43,10 @@ public class Compte {
     @Column(name = "empreinte_mot_de_passe", length = LONGUEUR_EMPREINTE, nullable = false)
     private String empreinteMotDePasse;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", length = 30, nullable = false)
+    private Role role;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_personne", unique = true, updatable = false)
     private Personne personne;
@@ -54,7 +60,11 @@ public class Compte {
     }
 
     public Compte(String identifiant, String empreinteMotDePasse, Personne personne) {
-        this(identifiant, empreinteMotDePasse);
+        this(identifiant, empreinteMotDePasse, personne, Role.ADHERENT);
+    }
+
+    public Compte(String identifiant, String empreinteMotDePasse, Personne personne, Role role) {
+        this(identifiant, empreinteMotDePasse, role);
         if (personne == null) {
             throw new IllegalArgumentException("La personne titulaire du compte est obligatoire");
         }
@@ -62,21 +72,29 @@ public class Compte {
     }
 
     public Compte(String identifiant, String empreinteMotDePasse, Salarie salarie) {
-        this(identifiant, empreinteMotDePasse);
+        this(identifiant, empreinteMotDePasse, salarie, Role.MECANICIEN);
+    }
+
+    public Compte(String identifiant, String empreinteMotDePasse, Salarie salarie, Role role) {
+        this(identifiant, empreinteMotDePasse, role);
         if (salarie == null) {
             throw new IllegalArgumentException("Le salarié titulaire du compte est obligatoire");
         }
         this.salarie = salarie;
     }
 
-    private Compte(String identifiant, String empreinteMotDePasse) {
+    private Compte(String identifiant, String empreinteMotDePasse, Role role) {
+        if (role == null) {
+            throw new IllegalArgumentException("Le rôle du compte est obligatoire");
+        }
         this.identifiant = validerIdentifiant(identifiant);
         this.empreinteMotDePasse = validerEmpreinte(empreinteMotDePasse);
+        this.role = role;
     }
 
     /** Compte d'administration, sans titulaire : il sert à créer les premiers comptes. */
     public static Compte administration(String identifiant, String empreinteMotDePasse) {
-        return new Compte(identifiant, empreinteMotDePasse);
+        return new Compte(identifiant, empreinteMotDePasse, Role.ADMINISTRATEUR);
     }
 
     /** Forme enregistrée d'un identifiant : sans espaces autour, en minuscules. */
@@ -96,6 +114,10 @@ public class Compte {
 
     public String getEmpreinteMotDePasse() {
         return empreinteMotDePasse;
+    }
+
+    public Role getRole() {
+        return role;
     }
 
     /** Personne titulaire, ou null si le compte est celui d'un salarié ou de l'administration. */

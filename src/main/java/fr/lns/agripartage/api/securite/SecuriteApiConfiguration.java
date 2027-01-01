@@ -13,10 +13,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Sécurité de l'API : tout {@code /api/**} exige un jeton, sauf la connexion.
+ * Sécurité de l'API : tout {@code /api/**} exige un jeton valide et le rôle autorisé (S2), sauf la connexion.
  * <p>
  * Pas de session ni de cookie : une page ouverte dans le navigateur ne donne aucun accès à l'API. C'est aussi
  * pourquoi la protection CSRF, qui protège les cookies, y est inutile ; elle reste active sur les écrans.
@@ -25,20 +27,73 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecuriteApiConfiguration {
 
     private static final String SCHEMA_JETON = "jeton";
+    private static final String ADHERENT = "ADHERENT";
+    private static final String RESPONSABLE = "RESPONSABLE_MATERIEL";
+    private static final String TRESORIERE = "TRESORIERE";
+    private static final String MECANICIEN = "MECANICIEN";
+    private static final String ADMINISTRATEUR = "ADMINISTRATEUR";
+
+    @Bean
+    JwtAuthenticationConverter convertisseurJeton() {
+        JwtGrantedAuthoritiesConverter droits = new JwtGrantedAuthoritiesConverter();
+        droits.setAuthoritiesClaimName(JetonService.ROLE);
+        droits.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter convertisseur = new JwtAuthenticationConverter();
+        convertisseur.setJwtGrantedAuthoritiesConverter(droits);
+        return convertisseur;
+    }
 
     @Bean
     @Order(1)
-    public SecurityFilterChain filtresApi(HttpSecurity http, ObjectMapper json) throws Exception {
+    public SecurityFilterChain filtresApi(HttpSecurity http, ObjectMapper json,
+                                          JwtAuthenticationConverter convertisseurJeton) throws Exception {
         RefusAccesJson refus = new RefusAccesJson(json);
         return http
                 .securityMatcher("/api/**")
                 .authorizeHttpRequests(acces -> acces
                         .requestMatchers(HttpMethod.POST, ConnexionController.CHEMIN).permitAll()
+                        .requestMatchers("/api/comptes/**").hasRole(ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/exploitations/**", "/api/personnes/**")
+                        .hasAnyRole(ADHERENT, RESPONSABLE, TRESORIERE, ADMINISTRATEUR)
+                        .requestMatchers("/api/exploitations/**", "/api/personnes/**").hasRole(ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/salaries/**")
+                        .hasAnyRole(TRESORIERE, MECANICIEN, ADMINISTRATEUR)
+                        .requestMatchers("/api/salaries/**").hasRole(ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/categories/**").authenticated()
+                        .requestMatchers("/api/categories/**").hasAnyRole(TRESORIERE, ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/materiels/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/materiels/*/etat")
+                        .hasAnyRole(RESPONSABLE, MECANICIEN, ADMINISTRATEUR)
+                        .requestMatchers("/api/materiels/**").hasAnyRole(RESPONSABLE, ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/reservations/**")
+                        .hasAnyRole(ADHERENT, RESPONSABLE, TRESORIERE, ADMINISTRATEUR)
+                        .requestMatchers(HttpMethod.PUT, "/api/reservations/*/confirmer")
+                        .hasAnyRole(RESPONSABLE, ADMINISTRATEUR)
+                        .requestMatchers("/api/reservations/**").hasAnyRole(ADHERENT, RESPONSABLE, ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/bons-travail/**").authenticated()
+                        .requestMatchers("/api/bons-travail/**")
+                        .hasAnyRole(ADHERENT, RESPONSABLE, MECANICIEN, ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/interventions/**")
+                        .hasAnyRole(MECANICIEN, RESPONSABLE, TRESORIERE, ADMINISTRATEUR)
+                        .requestMatchers("/api/interventions/**", "/api/pieces/**")
+                        .hasAnyRole(MECANICIEN, ADMINISTRATEUR)
+
+                        .requestMatchers(HttpMethod.GET, "/api/factures/**")
+                        .hasAnyRole(ADHERENT, RESPONSABLE, TRESORIERE, ADMINISTRATEUR)
+                        .requestMatchers("/api/factures/**").hasAnyRole(TRESORIERE, ADMINISTRATEUR)
+
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .oauth2ResourceServer(serveur -> serveur
-                        .jwt(jwt -> { })
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(convertisseurJeton))
                         .authenticationEntryPoint(refus)
                         .accessDeniedHandler(refus))
                 .exceptionHandling(erreurs -> erreurs
