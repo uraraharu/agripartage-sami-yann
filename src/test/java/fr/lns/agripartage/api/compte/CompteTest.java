@@ -32,8 +32,13 @@ class CompteTest {
 
         assertThat(dePersonne.getPersonne()).isSameAs(personne);
         assertThat(dePersonne.getSalarie()).isNull();
+        assertThat(dePersonne.getRole()).isEqualTo(Role.ADHERENT);
         assertThat(deSalarie.getSalarie()).isSameAs(salarie);
         assertThat(deSalarie.getPersonne()).isNull();
+        assertThat(deSalarie.getRole()).isEqualTo(Role.MECANICIEN);
+        assertThat(Compte.administration("admin", EMPREINTE).getRole()).isEqualTo(Role.ADMINISTRATEUR);
+        assertThat(new Compte("claire", EMPREINTE, personne, Role.TRESORIERE).getRole())
+                .isEqualTo(Role.TRESORIERE);
     }
 
     @Test

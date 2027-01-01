@@ -45,7 +45,8 @@ public class ConnexionService {
         }
         CompteDTO titulaire = CompteDTO.depuis(compte.get());
         String jeton = jetonService.delivrer(
-                titulaire.identifiant(), titulaire.idPersonne(), titulaire.matriculeSalarie());
-        return new JetonDTO(jeton, titulaire.identifiant(), titulaire.idPersonne(), titulaire.matriculeSalarie());
+                titulaire.identifiant(), titulaire.idPersonne(), titulaire.matriculeSalarie(), titulaire.role());
+        return new JetonDTO(jeton, titulaire.identifiant(), titulaire.idPersonne(), titulaire.matriculeSalarie(),
+                titulaire.role());
     }
 }

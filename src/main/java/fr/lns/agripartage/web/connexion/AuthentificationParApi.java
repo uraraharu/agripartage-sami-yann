@@ -9,12 +9,15 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 
 /**
- * Vérifie la saisie de la page de connexion auprès de l'API. La session garde le jeton, jamais le mot de passe.
+ * Vérifie la saisie de la page de connexion auprès de l'API. La session garde l'identité, le rôle et le jeton,
+ * jamais le mot de passe.
  */
 class AuthentificationParApi implements AuthenticationProvider {
 
@@ -28,8 +31,11 @@ class AuthentificationParApi implements AuthenticationProvider {
     public Authentication authenticate(Authentication saisie) {
         JetonDTO jeton = demanderJeton(saisie.getName(), String.valueOf(saisie.getCredentials()));
         UtilisateurConnecte utilisateur = new UtilisateurConnecte(
-                jeton.identifiant(), jeton.idPersonne(), jeton.matriculeSalarie(), jeton.jeton());
-        return UsernamePasswordAuthenticationToken.authenticated(utilisateur, null, List.of());
+                jeton.identifiant(), jeton.idPersonne(), jeton.matriculeSalarie(), jeton.role(), jeton.jeton());
+        List<GrantedAuthority> autorites = jeton.role() == null
+                ? List.of()
+                : List.of(new SimpleGrantedAuthority(jeton.role().autorite()));
+        return UsernamePasswordAuthenticationToken.authenticated(utilisateur, null, autorites);
     }
 
     private JetonDTO demanderJeton(String identifiant, String motDePasse) {

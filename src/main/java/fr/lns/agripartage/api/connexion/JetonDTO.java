@@ -1,5 +1,7 @@
 package fr.lns.agripartage.api.connexion;
 
+import fr.lns.agripartage.api.compte.Role;
+
 /**
  * Réponse à une connexion réussie.
  *
@@ -7,12 +9,17 @@ package fr.lns.agripartage.api.connexion;
  * @param identifiant      identifiant du compte
  * @param idPersonne       titulaire du compte, si c'est une personne
  * @param matriculeSalarie titulaire du compte, si c'est un salarié
+ * @param role             rôle du compte
  */
-public record JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie) {
+public record JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie, Role role) {
+
+    public JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie) {
+        this(jeton, identifiant, idPersonne, matriculeSalarie, null);
+    }
 
     /** Sans le jeton : il vaut un mot de passe jusqu'à son expiration. */
     @Override
     public String toString() {
-        return "JetonDTO[identifiant=" + identifiant + "]";
+        return "JetonDTO[identifiant=" + identifiant + ", role=" + role + "]";
     }
 }

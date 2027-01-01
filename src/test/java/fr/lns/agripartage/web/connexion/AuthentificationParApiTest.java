@@ -1,5 +1,6 @@
 package fr.lns.agripartage.web.connexion;
 
+import fr.lns.agripartage.api.compte.Role;
 import fr.lns.agripartage.api.connexion.JetonDTO;
 import fr.lns.agripartage.web.commun.ErreurApiException;
 import fr.lns.agripartage.web.commun.NonAuthentifieException;
@@ -31,14 +32,17 @@ class AuthentificationParApiTest {
     @Test
     @DisplayName("acceptée : la session garde l'identité et le jeton, pas le mot de passe")
     void acceptee() {
-        when(client.connecter("Paul", "tracteur-bleu-42")).thenReturn(new JetonDTO("le-jeton", "paul", null, "S01"));
+        when(client.connecter("Paul", "tracteur-bleu-42"))
+                .thenReturn(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN));
 
         Authentication connexion = authentification.authenticate(saisie);
 
         assertThat(connexion.isAuthenticated()).isTrue();
         assertThat(connexion.getName()).isEqualTo("paul");
         assertThat(connexion.getCredentials()).isNull();
-        assertThat(connexion.getPrincipal()).isEqualTo(new UtilisateurConnecte("paul", null, "S01", "le-jeton"));
+        assertThat(connexion.getAuthorities()).extracting("authority").containsExactly("ROLE_MECANICIEN");
+        assertThat(connexion.getPrincipal())
+                .isEqualTo(new UtilisateurConnecte("paul", null, "S01", Role.MECANICIEN, "le-jeton"));
     }
 
     @Test

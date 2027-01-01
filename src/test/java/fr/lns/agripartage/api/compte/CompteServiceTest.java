@@ -77,9 +77,11 @@ class CompteServiceTest {
     }
 
     @Test
-    @DisplayName("creer : la personne devient titulaire")
+    @DisplayName("creer : la personne devient titulaire (rôle explicite ou ADHERENT par défaut)")
     void creer_personne() {
         assertThat(service.creer(pour(MOT_DE_PASSE, 2, " ")).getPersonne().getNom()).isEqualTo("Durand");
+        Compte tresoriere = service.creer(new CompteDTO(null, "claire", MOT_DE_PASSE, 2, null, Role.TRESORIERE));
+        assertThat(tresoriere.getRole()).isEqualTo(Role.TRESORIERE);
     }
 
     @Test
