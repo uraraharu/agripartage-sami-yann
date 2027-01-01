@@ -61,6 +61,18 @@ class ConnexionIntegrationTest {
     }
 
     @Test
+    @DisplayName("vérification de santé : ouverte sans connexion, sans détail ; le reste d'Actuator est fermé")
+    void anonyme_sante() {
+        HttpResponse<String> sante = navigateur.appelerApi("/actuator/health", null);
+
+        assertThat(sante.statusCode()).isEqualTo(200);
+        assertThat(sante.body()).contains("\"status\":\"UP\"").doesNotContain("components", "db", "H2");
+        assertThat(sante.headers().firstValue("Set-Cookie")).as("aucune session créée").isEmpty();
+        verifierRedirection(navigateur.ouvrir("/actuator"), "/connexion");
+        verifierRedirection(navigateur.ouvrir("/actuator/env"), "/connexion");
+    }
+
+    @Test
     @DisplayName("sans jeton ou avec un faux jeton : l'API répond 401 en JSON")
     void anonyme_api() {
         HttpResponse<String> sansJeton = navigateur.appelerApi("/api/salaries", null);

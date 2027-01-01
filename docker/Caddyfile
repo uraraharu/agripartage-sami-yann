@@ -1,0 +1,15 @@
+# Seul point d'entrée de l'application (P2).
+# Vrai domaine : certificat public obtenu et renouvelé automatiquement. localhost : certificat local.
+{$DOMAINE} {
+	encode gzip
+
+	# L'API, sa documentation et la vérification de santé restent internes.
+	@interne path /api /api/* /v3/api-docs* /swagger-ui* /webjars/* /actuator /actuator/*
+	respond @interne 404
+
+	# HSTS seulement avec un vrai domaine : sur localhost, il forcerait HTTPS pour tous les projets du poste.
+	@local host localhost
+	header @local -Strict-Transport-Security
+
+	reverse_proxy app:8080
+}

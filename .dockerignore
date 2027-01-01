@@ -1,5 +1,12 @@
 target/
 .git/
+.github/
+.claude/
 .env
+.env.*
 .idea/
 .vscode/
+docs/
+docker/
+sauvegardes/
+*.md
