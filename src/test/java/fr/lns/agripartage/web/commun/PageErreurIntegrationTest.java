@@ -26,6 +26,7 @@ class PageErreurIntegrationTest {
 
     @DynamicPropertySource
     static void adresse(DynamicPropertyRegistry proprietes) {
+        proprietes.add("spring.datasource.url", () -> "jdbc:h2:mem:pageerreurintegrationtest;DB_CLOSE_DELAY=-1");
         proprietes.add("server.port", () -> PORT);
         proprietes.add("agripartage.api.url", () -> "http://localhost:" + PORT);
     }

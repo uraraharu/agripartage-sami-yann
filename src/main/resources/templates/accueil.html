@@ -4,10 +4,120 @@
 <body>
 <header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
 <main id="contenu">
-    <h1>AgriPartage</h1>
+    <div class="titre-page">
+        <h1>Tableau de bord</h1>
+        <p class="secondaire"
+           th:text="${dateDuJour != null} ? 'Situation au ' + ${#temporals.format(dateDuJour, 'dd/MM/yyyy')} : 'Situation du jour'">Situation du jour</p>
+    </div>
     <div th:replace="~{fragments/messages :: messages}"></div>
-    <p>Gestion du matériel partagé de la CUMA : adhérents, parc, réservations, bons de travail, atelier et facturation.</p>
-    <p>Choisissez une rubrique dans le menu.</p>
+
+    <section class="grille-indicateurs" aria-label="Indicateurs du jour">
+        <article class="carte-indicateur">
+            <h2>Réservations du jour</h2>
+            <p class="indicateur-valeur" th:text="${reservationsDuJour != null ? #lists.size(reservationsDuJour) : 0}">0</p>
+            <p><a th:href="@{/reservations}">Voir toutes les réservations</a></p>
+        </article>
+        <article class="carte-indicateur"
+                 th:classappend="${!#lists.isEmpty(materielsEnPanne)} ? ' carte-indicateur-alerte'">
+            <h2>Matériels en panne</h2>
+            <p class="indicateur-valeur" th:text="${materielsEnPanne != null ? #lists.size(materielsEnPanne) : 0}">0</p>
+            <p><a th:href="@{/materiels}">Consulter le parc matériel</a></p>
+        </article>
+        <article class="carte-indicateur"
+                 th:classappend="${!#lists.isEmpty(facturesEnRetard)} ? ' carte-indicateur-alerte'">
+            <h2>Factures en retard</h2>
+            <p class="indicateur-valeur" th:text="${facturesEnRetard != null ? #lists.size(facturesEnRetard) : 0}">0</p>
+            <p><a th:href="@{/factures(statut='EN_RETARD')}">Voir les factures en retard</a></p>
+        </article>
+    </section>
+
+    <section class="tableau-section">
+        <div class="barre-actions">
+            <h2>Réservations du jour</h2>
+            <a th:href="@{/reservations/nouvelle}" class="bouton">Nouvelle réservation</a>
+        </div>
+        <p th:if="${#lists.isEmpty(reservationsDuJour)}" class="vide">Aucune réservation prévue aujourd'hui.</p>
+        <table th:unless="${#lists.isEmpty(reservationsDuJour)}">
+            <thead>
+            <tr>
+                <th scope="col">N° réservation</th>
+                <th scope="col">Matériel</th>
+                <th scope="col">Début</th>
+                <th scope="col">Fin</th>
+                <th scope="col">Statut</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${reservationsDuJour}">
+                <td><a th:href="@{/reservations/{num}(num=${r.numReservation})}" th:text="${r.numReservation}">R-0001</a></td>
+                <td><a th:href="@{/materiels/{num}(num=${r.numInventaireMateriel})}" th:text="${r.numInventaireMateriel}">MOI-01</a></td>
+                <td th:text="${#temporals.format(r.debut, 'dd/MM/yyyy HH:mm')}">29/12/2026 08:00</td>
+                <td th:text="${#temporals.format(r.fin, 'dd/MM/yyyy HH:mm')}">29/12/2026 18:00</td>
+                <td>
+                    <span class="badge"
+                          th:classappend="${r.statut.name() == 'CONFIRMEE'} ? ' badge-confirmee' : ' badge-demandee'"
+                          th:text="${r.statut.libelle}">confirmée</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="tableau-section">
+        <div class="barre-actions">
+            <h2>Matériels en panne</h2>
+            <a th:href="@{/interventions/nouveau}" class="bouton bouton-secondaire">Déclarer une intervention</a>
+        </div>
+        <p th:if="${#lists.isEmpty(materielsEnPanne)}" class="vide">Aucun matériel en panne signalé.</p>
+        <table th:unless="${#lists.isEmpty(materielsEnPanne)}">
+            <thead>
+            <tr>
+                <th scope="col">N° inventaire</th>
+                <th scope="col">Désignation</th>
+                <th scope="col">Marque / Modèle</th>
+                <th scope="col">État</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${materielsEnPanne}">
+                <td><a th:href="@{/materiels/{num}(num=${m.numInventaire})}" th:text="${m.numInventaire}">MOI-01</a></td>
+                <td th:text="${m.designation}">Moissonneuse</td>
+                <td th:text="${(m.marque != null ? m.marque : '') + (m.modele != null ? ' ' + m.modele : '')}">New Holland CX5.80</td>
+                <td><span class="badge badge-alerte" th:text="${m.etat.libelle}">en panne</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="tableau-section">
+        <div class="barre-actions">
+            <h2>Factures en retard</h2>
+            <a th:href="@{/factures(statut='EN_RETARD')}" class="bouton bouton-secondaire">Gérer les impayés</a>
+        </div>
+        <p th:if="${#lists.isEmpty(facturesEnRetard)}" class="vide">Aucune facture en retard de paiement.</p>
+        <table th:unless="${#lists.isEmpty(facturesEnRetard)}">
+            <thead>
+            <tr>
+                <th scope="col">N° facture</th>
+                <th scope="col">Exploitation (SIRET)</th>
+                <th scope="col">Mois</th>
+                <th scope="col">Échéance</th>
+                <th scope="col" class="montant">Total TTC</th>
+                <th scope="col">Statut</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="f : ${facturesEnRetard}">
+                <td><a th:href="@{/factures/{num}(num=${f.numFacture})}" th:text="${f.numFacture}">2026-0214</a></td>
+                <td th:text="${f.siretExploitation}">81234567800019</td>
+                <td th:text="${#temporals.format(f.moisFacture, 'MMMM yyyy')}">août 2026</td>
+                <td th:text="${#temporals.format(f.dateEcheance, 'dd/MM/yyyy')}">05/10/2026</td>
+                <td class="montant" th:insert="~{fragments/format :: montant(${f.totalTTC})}"></td>
+                <td><span class="statut statut-en_retard" th:text="${f.statut.libelle}">en retard</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
 </main>
 <footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
 </body>

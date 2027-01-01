@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!--
+  Formats d'affichage communs.
+    montant(valeur) : 3104.50 → « 3 104,50 € » ; null → « – ».
+  Utilisation : <td class="montant" th:insert="~{fragments/format :: montant(${facture.totalHT})}"></td>
+-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="montant(valeur)"
+      th:text="${valeur == null} ? '–' : ${#numbers.formatDecimal(valeur, 1, 'WHITESPACE', 2, 'COMMA')} + ' €'">0,00 €</span>
+</body>
+</html>
