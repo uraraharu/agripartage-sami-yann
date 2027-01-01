@@ -4,6 +4,9 @@ import fr.lns.agripartage.api.commun.Identifiants;
 import fr.lns.agripartage.api.commun.RessourceIntrouvableException;
 import fr.lns.agripartage.api.exploitation.Exploitation;
 import fr.lns.agripartage.api.exploitation.ExploitationService;
+import fr.lns.agripartage.api.securite.ControleAccesMetier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,14 +23,35 @@ public class PersonneService {
 
     private final PersonneRepository repository;
     private final ExploitationService exploitationService;
+    private final ControleAccesMetier controleAcces;
 
     public PersonneService(PersonneRepository repository, ExploitationService exploitationService) {
+        this(repository, exploitationService, (ControleAccesMetier) null);
+    }
+
+    @Autowired
+    PersonneService(PersonneRepository repository,
+                    ExploitationService exploitationService,
+                    ObjectProvider<ControleAccesMetier> accesProvider) {
+        this(repository, exploitationService, accesProvider != null ? accesProvider.getIfAvailable() : null);
+    }
+
+    private PersonneService(PersonneRepository repository,
+                            ExploitationService exploitationService,
+                            ControleAccesMetier controleAcces) {
         this.repository = repository;
         this.exploitationService = exploitationService;
+        this.controleAcces = controleAcces;
     }
 
     public List<Personne> lister() {
-        return repository.findAll(Sort.by("nom", "prenom"));
+        List<Personne> personnes = repository.findAll(Sort.by("nom", "prenom"));
+        if (controleAcces == null) {
+            return personnes;
+        }
+        return personnes.stream()
+                .filter(controleAcces::peutVoirPersonne)
+                .toList();
     }
 
     public List<Personne> listerParExploitation(String siret) {
@@ -36,8 +60,12 @@ public class PersonneService {
     }
 
     public Personne trouver(Integer id) {
-        return repository.findById(id)
+        Personne personne = repository.findById(id)
                 .orElseThrow(() -> new RessourceIntrouvableException("Aucune personne avec l'identifiant " + id));
+        if (controleAcces != null) {
+            controleAcces.verifierAccesPersonne(personne);
+        }
+        return personne;
     }
 
     /** L'identifiant éventuellement présent dans le DTO est ignoré : il est généré par la base. */

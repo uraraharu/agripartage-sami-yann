@@ -5,6 +5,9 @@ import fr.lns.agripartage.api.bontravail.BonTravailService;
 import fr.lns.agripartage.api.commun.RessourceIntrouvableException;
 import fr.lns.agripartage.api.exploitation.Exploitation;
 import fr.lns.agripartage.api.exploitation.ExploitationService;
+import fr.lns.agripartage.api.securite.ControleAccesMetier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,26 +33,57 @@ public class FactureService {
     private final FactureRepository repository;
     private final ExploitationService exploitationService;
     private final BonTravailService bonTravailService;
+    private final ControleAccesMetier controleAcces;
 
     public FactureService(FactureRepository repository,
                           ExploitationService exploitationService,
                           BonTravailService bonTravailService) {
+        this(repository, exploitationService, bonTravailService, (ControleAccesMetier) null);
+    }
+
+    @Autowired
+    FactureService(FactureRepository repository,
+                   ExploitationService exploitationService,
+                   BonTravailService bonTravailService,
+                   ObjectProvider<ControleAccesMetier> accesProvider) {
+        this(repository, exploitationService, bonTravailService,
+                accesProvider != null ? accesProvider.getIfAvailable() : null);
+    }
+
+    private FactureService(FactureRepository repository,
+                           ExploitationService exploitationService,
+                           BonTravailService bonTravailService,
+                           ControleAccesMetier controleAcces) {
         this.repository = repository;
         this.exploitationService = exploitationService;
         this.bonTravailService = bonTravailService;
+        this.controleAcces = controleAcces;
     }
 
     public List<Facture> lister() {
-        return preparer(repository.findAll(Sort.by("numFacture")));
+        List<Facture> factures = repository.findAll(Sort.by("numFacture"));
+        if (controleAcces != null) {
+            factures = factures.stream()
+                    .filter(controleAcces::peutVoirFacture)
+                    .toList();
+        }
+        return preparer(factures);
     }
 
     public List<Facture> listerParExploitation(String siret) {
         Exploitation exploitation = chargerExploitation(siret);
+        if (controleAcces != null) {
+            controleAcces.verifierAccesFactureExploitation(exploitation.getSiret());
+        }
         return preparer(repository.findByExploitationSiretOrderByMoisFactureAsc(exploitation.getSiret()));
     }
 
     public Facture trouver(String numFacture) {
-        return preparer(chargerFacture(numFacture));
+        Facture facture = chargerFacture(numFacture);
+        if (controleAcces != null) {
+            controleAcces.verifierAccesFactureExploitation(facture.getExploitation().getSiret());
+        }
+        return preparer(facture);
     }
 
     /**

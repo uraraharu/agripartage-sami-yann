@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * <ul>
  *   <li>{@link RessourceIntrouvableException} → 404</li>
  *   <li>{@link AuthentificationRefuseeException} → 401</li>
+ *   <li>{@link AccesRefuseException} → 403</li>
  *   <li>{@link IllegalArgumentException} (donnée invalide) → 400</li>
  *   <li>{@link IllegalStateException} (opération impossible dans l'état courant) → 409</li>
  * </ul>
@@ -38,6 +39,11 @@ public class GestionnaireErreurs {
     @ExceptionHandler(AuthentificationRefuseeException.class)
     public ResponseEntity<ErreurReponse> authentificationRefusee(AuthentificationRefuseeException e) {
         return reponse(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    @ExceptionHandler(AccesRefuseException.class)
+    public ResponseEntity<ErreurReponse> accesRefuse(AccesRefuseException e) {
+        return reponse(HttpStatus.FORBIDDEN, e.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
