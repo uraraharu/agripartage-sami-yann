@@ -197,7 +197,16 @@ Rôles tirés du sujet : adhérent, responsable de matériel, trésorière, méc
 | S1 | Connexion : Spring Security, mots de passe hachés, compte lié à une Personne ou un Salarié, identité transmise de la couche web à l'API | Yann | W1 | – |
 | S2 | Rôles : accès aux écrans et à l'API selon le rôle | Sami | S1 | – |
 | S3 | Règles d'accès métier : un adhérent ne voit que son exploitation, seul le responsable confirme, factures au représentant | Sami | S2, C1, D3 | RG6, RG24 |
-| S4 | Durcissement : CSRF, en-têtes de sécurité, sessions, erreurs sans détail technique, tests de sécurité | Yann | S1 | – |
+| S4 | Durcissement : CSRF, en-têtes de sécurité, sessions, erreurs sans détail technique, limite d'essais de connexion, changement de mot de passe, tests de sécurité | Yann | S1 | – |
+
+**Décisions pour S4** (2027-01-01) :
+
+- **Essais de connexion** : 5 échecs, puis 15 minutes de blocage, comptés en mémoire par identifiant et adresse IP (pas par identifiant seul, qui permettrait de bloquer quelqu'un d'autre). Le compteur repart à zéro au redémarrage.
+- **Session** : fermée après 30 minutes d'inactivité ; le jeton de l'API dure 8 h au maximum.
+- **Jeton après déconnexion** : il reste valable jusqu'à son expiration. Limite acceptée et documentée, sans liste de révocation : par les écrans, il ne quitte jamais le serveur.
+- **Changement de mot de passe** : ajouté à S4, aucune autre tâche ne le prévoyait.
+- **HTTPS** (voir P2) : cookie de session `Secure`, `HttpOnly` et `SameSite` ; en-tête HSTS activé seulement avec un vrai domaine, pas sur `localhost`. Derrière Caddy, l'adresse IP du visiteur est lue dans les en-têtes transmis par lui seul, sinon la limite d'essais compterait tout le monde ensemble.
+- **À traiter aussi** : page d'erreur 403, et confirmations de suppression `onsubmit` (`interventions/detail.html`, `pieces/liste.html`) à déplacer dans un fichier JavaScript, car la politique de contenu (CSP) les bloquerait.
 
 ### Lot 4 – Mise en production
 
@@ -208,6 +217,16 @@ Rôles tirés du sujet : adhérent, responsable de matériel, trésorière, méc
 | P3 | CI complète : build, tests, image Docker, analyse de sécurité du code | Yann | A1, P2 |
 | P4 | Documentation : guide d'installation, guide utilisateur par rôle | Sami | W10, S3 |
 | P5 | Recette finale : scénarios complets dans l'interface (réserver, utiliser, facturer), tests de bout en bout | les deux | tout |
+
+**Décision pour P2** (2027-01-01) : l'application doit être **prête à déployer comme une vraie application, donc sécurisée**. Elle est testée en local avec la même configuration Docker que sur un serveur : seules les valeurs du `.env` changent (domaine, secrets).
+
+Mise en œuvre proposée :
+
+- **HTTPS** : un conteneur Caddy devant l'application. Certificat public automatique avec un vrai domaine, certificat local pour `localhost`.
+- **Réseau** : seul Caddy publie des ports (80 et 443). L'application et PostgreSQL ne sont joignables que par les autres conteneurs ; `/api` et Swagger restent fermés à l'extérieur (confirmé le 2027-01-01).
+- **Secrets** : dans `.env`, jamais dans l'image ni dans git ; démarrage refusé s'il en manque un.
+- **Données** : sauvegarde automatique de la base et restauration testée. Le jeu de démonstration reste tel que livré par P1.
+- **Exploitation** : vérification de santé, redémarrage automatique, limite de mémoire, versions d'images fixées.
 
 ### Réseau PERT des lots 3 et 4
 
