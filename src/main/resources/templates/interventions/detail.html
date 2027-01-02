@@ -129,7 +129,7 @@
 
     <div class="actions-ligne">
         <form th:action="@{/interventions/{num}/supprimer(num=${intervention.numFicheAtelier})}" method="post"
-              onsubmit="return confirm('Supprimer cette intervention ?');">
+              data-confirmation="Supprimer cette intervention ?">
             <button type="submit" class="bouton-danger">Supprimer l'intervention</button>
         </form>
     </div>

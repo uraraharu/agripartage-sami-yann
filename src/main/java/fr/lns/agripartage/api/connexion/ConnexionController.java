@@ -1,5 +1,6 @@
 package fr.lns.agripartage.api.connexion;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,7 +20,7 @@ public class ConnexionController {
     }
 
     @PostMapping
-    public JetonDTO connecter(@RequestBody DemandeConnexionDTO demande) {
-        return service.connecter(demande);
+    public JetonDTO connecter(@RequestBody DemandeConnexionDTO demande, HttpServletRequest requete) {
+        return service.connecter(demande, requete.getRemoteAddr());
     }
 }

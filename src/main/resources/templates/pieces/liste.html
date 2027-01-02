@@ -49,7 +49,7 @@
                 <div class="actions-tableau">
                     <a th:href="@{/pieces/{ref}/modifier(ref=${piece.refFournisseur})}">Modifier</a>
                     <form th:action="@{/pieces/{ref}/supprimer(ref=${piece.refFournisseur})}" method="post"
-                          onsubmit="return confirm('Supprimer cette pièce du catalogue ?');">
+                          data-confirmation="Supprimer cette pièce du catalogue ?">
                         <button type="submit" class="bouton-danger">Supprimer</button>
                     </form>
                 </div>

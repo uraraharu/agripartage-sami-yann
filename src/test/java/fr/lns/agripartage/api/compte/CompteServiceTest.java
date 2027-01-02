@@ -145,9 +145,45 @@ class CompteServiceTest {
     }
 
     @Test
+    @DisplayName("changerMotDePasse : vérifie l'actuel, contrôle la longueur et refuse l'identique")
+    void changerMotDePasse() {
+        Compte compte = new Compte("paul", encodeur.encode(MOT_DE_PASSE),
+                new Salarie("S01", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN));
+        when(repository.findByIdentifiant("paul")).thenReturn(Optional.of(compte));
+
+        assertThatThrownBy(() -> service.changerMotDePasse("paul", "mauvais-mot-de-passe", "nouveau-mot-de-passe"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Le mot de passe actuel est incorrect");
+        assertThatThrownBy(() -> service.changerMotDePasse("paul", MOT_DE_PASSE, "trop-court"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("au moins 12");
+        assertThatThrownBy(() -> service.changerMotDePasse("paul", MOT_DE_PASSE, MOT_DE_PASSE))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("différent");
+        verify(repository, never()).save(any());
+
+        service.changerMotDePasse(" Paul ", MOT_DE_PASSE, "nouveau-tracteur-99");
+
+        assertThat(encodeur.matches("nouveau-tracteur-99", compte.getEmpreinteMotDePasse())).isTrue();
+        assertThat(encodeur.matches(MOT_DE_PASSE, compte.getEmpreinteMotDePasse())).isFalse();
+        verify(repository).save(compte);
+    }
+
+    @Test
+    @DisplayName("changerMotDePasse : compte inconnu refusé")
+    void changerMotDePasse_inconnu() {
+        when(repository.findByIdentifiant("inconnu")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.changerMotDePasse("inconnu", MOT_DE_PASSE, "nouveau-tracteur-99"))
+                .isInstanceOf(RessourceIntrouvableException.class);
+    }
+
+    @Test
     @DisplayName("aucun mot de passe dans les toString")
     void toString_sansMotDePasse() {
         assertThat(pour(MOT_DE_PASSE, null, "S01").toString()).doesNotContain(MOT_DE_PASSE);
         assertThat(new CompteInitialProprietes("admin", MOT_DE_PASSE).toString()).doesNotContain(MOT_DE_PASSE);
+        assertThat(new ChangementMotDePasseDTO(MOT_DE_PASSE, "nouveau-tracteur-99").toString())
+                .doesNotContain(MOT_DE_PASSE, "nouveau-tracteur-99");
     }
 }

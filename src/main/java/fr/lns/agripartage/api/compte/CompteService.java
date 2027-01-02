@@ -73,6 +73,26 @@ public class CompteService {
         return repository.count() == 0;
     }
 
+    /**
+     * Remplace le mot de passe du compte identifié, après vérification du mot de passe actuel (S4).
+     * Le nouveau mot de passe doit respecter les mêmes règles de longueur et différer de l'actuel.
+     */
+    @Transactional
+    public void changerMotDePasse(String identifiant, String motDePasseActuel, String nouveauMotDePasse) {
+        String id = Compte.normaliser(identifiant);
+        Compte compte = repository.findByIdentifiant(id)
+                .orElseThrow(() -> new RessourceIntrouvableException("Aucun compte pour l'identifiant " + id));
+        if (motDePasseActuel == null || !encodeur.matches(motDePasseActuel, compte.getEmpreinteMotDePasse())) {
+            throw new IllegalArgumentException("Le mot de passe actuel est incorrect");
+        }
+        String empreinte = hacher(nouveauMotDePasse);
+        if (encodeur.matches(nouveauMotDePasse, compte.getEmpreinteMotDePasse())) {
+            throw new IllegalArgumentException("Le nouveau mot de passe doit être différent du mot de passe actuel");
+        }
+        compte.changerMotDePasse(empreinte);
+        repository.save(compte);
+    }
+
     private void verifierUnicite(Compte compte) {
         if (repository.existsByIdentifiant(compte.getIdentifiant())) {
             throw new IllegalStateException("L'identifiant " + compte.getIdentifiant() + " est déjà utilisé");

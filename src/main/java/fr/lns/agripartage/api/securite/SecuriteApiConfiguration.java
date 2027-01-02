@@ -1,6 +1,7 @@
 package fr.lns.agripartage.api.securite;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.lns.agripartage.api.compte.CompteController;
 import fr.lns.agripartage.api.connexion.ConnexionController;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -16,6 +17,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
  * Sécurité de l'API : tout {@code /api/**} exige un jeton valide et le rôle autorisé (S2), sauf la connexion.
@@ -52,6 +54,7 @@ public class SecuriteApiConfiguration {
                 .securityMatcher("/api/**")
                 .authorizeHttpRequests(acces -> acces
                         .requestMatchers(HttpMethod.POST, ConnexionController.CHEMIN).permitAll()
+                        .requestMatchers(HttpMethod.PUT, CompteController.CHEMIN_MOT_DE_PASSE).authenticated()
                         .requestMatchers("/api/comptes/**").hasRole(ADMINISTRATEUR)
 
                         .requestMatchers(HttpMethod.GET, "/api/exploitations/**", "/api/personnes/**")
@@ -92,6 +95,8 @@ public class SecuriteApiConfiguration {
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
+                .headers(entetes -> entetes
+                        .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .oauth2ResourceServer(serveur -> serveur
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(convertisseurJeton))
                         .authenticationEntryPoint(refus)

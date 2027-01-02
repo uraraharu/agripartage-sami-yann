@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Changer de mot de passe')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
+<main id="contenu">
+    <h1>Changer de mot de passe</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+    <form method="post" th:action="@{/mon-compte/mot-de-passe}">
+        <div class="champ">
+            <label for="motDePasseActuel">Mot de passe actuel</label>
+            <input id="motDePasseActuel" name="motDePasseActuel" type="password"
+                   autocomplete="current-password" required autofocus>
+        </div>
+        <div class="champ">
+            <label for="nouveauMotDePasse">Nouveau mot de passe (12 caractères minimum)</label>
+            <input id="nouveauMotDePasse" name="nouveauMotDePasse" type="password"
+                   autocomplete="new-password" minlength="12" required>
+        </div>
+        <div class="champ">
+            <label for="confirmationMotDePasse">Confirmer le nouveau mot de passe</label>
+            <input id="confirmationMotDePasse" name="confirmationMotDePasse" type="password"
+                   autocomplete="new-password" minlength="12" required>
+        </div>
+        <button type="submit">Enregistrer</button>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>
