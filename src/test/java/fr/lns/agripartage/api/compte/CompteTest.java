@@ -77,6 +77,21 @@ class CompteTest {
     }
 
     @Test
+    @DisplayName("changerMotDePasse : accepte une empreinte BCrypt et refuse le texte clair sans modifier le compte")
+    void changerMotDePasse() {
+        Compte compte = new Compte("paul", EMPREINTE, salarie);
+        String autreEmpreinte = "$2a$10$" + "b".repeat(53);
+
+        compte.changerMotDePasse(autreEmpreinte);
+        assertThat(compte.getEmpreinteMotDePasse()).isEqualTo(autreEmpreinte);
+
+        assertThatThrownBy(() -> compte.changerMotDePasse("en-clair"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Le mot de passe du compte doit être haché (BCrypt)");
+        assertThat(compte.getEmpreinteMotDePasse()).isEqualTo(autreEmpreinte);
+    }
+
+    @Test
     @DisplayName("égalité par identifiant ; toString ne montre pas l'empreinte")
     void egalite_et_toString() {
         Compte compte = new Compte("paul", EMPREINTE, salarie);

@@ -7,13 +7,21 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
- * Sécurité des écrans : connexion par formulaire, session et accès par rôle (S2). S'applique à tout ce qui n'est
- * pas {@code /api/**}. La protection CSRF est active (Thymeleaf ajoute le champ caché à chaque {@code th:action}).
+ * Sécurité des écrans : connexion par formulaire, session, accès par rôle (S2) et durcissement (S4).
+ * S'applique à tout ce qui n'est pas {@code /api/**}. La protection CSRF est active (Thymeleaf ajoute le champ
+ * caché à chaque {@code th:action}).
+ * <p>
+ * Limite documentée : après déconnexion, le jeton JWT déjà émis reste techniquement valable jusqu'à son expiration
+ * (8 h au plus) ; via les écrans web, il reste en session serveur et n'est jamais transmis au navigateur.
  */
 @Configuration
 public class SecuriteWebConfiguration {
@@ -22,6 +30,12 @@ public class SecuriteWebConfiguration {
     static final String CHEMIN_DECONNEXION = "/deconnexion";
     /** Appelé par Docker, sans compte (P2). Ne renvoie que l'état, et Caddy le ferme à l'extérieur. */
     static final String CHEMIN_SANTE = "/actuator/health";
+
+    static final String POLITIQUE_CONTENU = "default-src 'self'; script-src 'self'; style-src 'self'; "
+            + "img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; "
+            + "base-uri 'self'; object-src 'none'";
+    static final String POLITIQUE_PERMISSIONS = "camera=(), microphone=(), geolocation=()";
+    private static final long DUREE_HSTS_SECONDES = 31_536_000L;
 
     private static final String ADHERENT = "ADHERENT";
     private static final String RESPONSABLE = "RESPONSABLE_MATERIEL";
@@ -35,7 +49,7 @@ public class SecuriteWebConfiguration {
         return http
                 .authenticationProvider(new AuthentificationParApi(client))
                 .authorizeHttpRequests(acces -> acces
-                        .requestMatchers(ConnexionVueController.CHEMIN, "/css/**", "/error").permitAll()
+                        .requestMatchers(ConnexionVueController.CHEMIN, "/css/**", "/js/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, CHEMIN_SANTE).permitAll()
                         .requestMatchers(HttpMethod.GET, "/").authenticated()
 
@@ -87,6 +101,15 @@ public class SecuriteWebConfiguration {
                         .hasAnyRole(ADHERENT, RESPONSABLE, TRESORIERE, ADMINISTRATEUR)
 
                         .anyRequest().authenticated())
+                .headers(entetes -> entetes
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(POLITIQUE_CONTENU))
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::deny)
+                        .contentTypeOptions(Customizer.withDefaults())
+                        .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
+                        .permissionsPolicyHeader(perm -> perm.policy(POLITIQUE_PERMISSIONS))
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(DUREE_HSTS_SECONDES)))
                 .formLogin(formulaire -> formulaire
                         .loginPage(ConnexionVueController.CHEMIN)
                         .usernameParameter("identifiant")
@@ -98,14 +121,18 @@ public class SecuriteWebConfiguration {
                 .build();
     }
 
-    /** Distingue une saisie refusée d'une API en panne, pour ne pas accuser à tort le mot de passe. */
+    /** Distingue un compte bloqué, une saisie refusée et une API en panne. */
     private static AuthenticationFailureHandler echecConnexion() {
         return (requete, reponse, e) -> {
-            boolean panne = e instanceof AuthenticationServiceException;
-            if (panne) {
+            String motif;
+            if (e instanceof LockedException) {
+                motif = ConnexionVueController.BLOQUE;
+            } else if (e instanceof AuthenticationServiceException) {
                 LOG.error("Connexion impossible : {}", e.getMessage(), e);
+                motif = ConnexionVueController.INDISPONIBLE;
+            } else {
+                motif = ConnexionVueController.ERREUR;
             }
-            String motif = panne ? ConnexionVueController.INDISPONIBLE : ConnexionVueController.ERREUR;
             reponse.sendRedirect(requete.getContextPath() + ConnexionVueController.CHEMIN + "?" + motif);
         };
     }

@@ -15,18 +15,23 @@ public class ConnexionVueController {
     static final String CHEMIN = "/connexion";
     static final String VUE = "connexion";
     static final String ERREUR = "erreur";
+    static final String BLOQUE = "bloque";
     static final String INDISPONIBLE = "indisponible";
     static final String EXPIREE = "expiree";
     static final String DECONNECTE = "deconnecte";
 
     static final String MESSAGE_REFUS = "Identifiant ou mot de passe incorrect.";
+    static final String MESSAGE_BLOQUE = "Trop de tentatives de connexion. Réessayez dans 15 minutes.";
     static final String MESSAGE_INDISPONIBLE =
             "La connexion est momentanément impossible. Réessayez dans quelques instants.";
     static final String MESSAGE_EXPIREE = "Votre session a expiré, reconnectez-vous.";
     static final String MESSAGE_DECONNECTE = "Vous êtes déconnecté.";
 
     private static final Map<String, String> ERREURS = Map.of(
-            ERREUR, MESSAGE_REFUS, INDISPONIBLE, MESSAGE_INDISPONIBLE, EXPIREE, MESSAGE_EXPIREE);
+            ERREUR, MESSAGE_REFUS,
+            BLOQUE, MESSAGE_BLOQUE,
+            INDISPONIBLE, MESSAGE_INDISPONIBLE,
+            EXPIREE, MESSAGE_EXPIREE);
 
     @GetMapping(CHEMIN)
     public String afficher(@RequestParam Map<String, String> parametres, Model modele) {

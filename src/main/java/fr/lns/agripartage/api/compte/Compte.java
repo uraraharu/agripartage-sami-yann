@@ -102,6 +102,11 @@ public class Compte {
         return identifiant == null ? "" : identifiant.strip().toLowerCase(Locale.ROOT);
     }
 
+    /** Remplace l'empreinte du mot de passe après contrôle du format BCrypt (S4). */
+    public void changerMotDePasse(String nouvelleEmpreinte) {
+        this.empreinteMotDePasse = validerEmpreinte(nouvelleEmpreinte);
+    }
+
     // ---------- Accesseurs ----------
 
     public Integer getId() {

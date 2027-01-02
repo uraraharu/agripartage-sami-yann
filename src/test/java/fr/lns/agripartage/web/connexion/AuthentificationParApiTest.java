@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.client.ResourceAccessException;
@@ -32,7 +33,7 @@ class AuthentificationParApiTest {
     @Test
     @DisplayName("acceptée : la session garde l'identité et le jeton, pas le mot de passe")
     void acceptee() {
-        when(client.connecter("Paul", "tracteur-bleu-42"))
+        when(client.connecter("Paul", "tracteur-bleu-42", null))
                 .thenReturn(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN));
 
         Authentication connexion = authentification.authenticate(saisie);
@@ -48,9 +49,18 @@ class AuthentificationParApiTest {
     @Test
     @DisplayName("mot de passe refusé par l'API")
     void refusee() {
-        when(client.connecter("Paul", "tracteur-bleu-42")).thenThrow(new NonAuthentifieException("refus"));
+        when(client.connecter("Paul", "tracteur-bleu-42", null)).thenThrow(new NonAuthentifieException("refus"));
 
         assertThatThrownBy(() -> authentification.authenticate(saisie)).isInstanceOf(BadCredentialsException.class);
+    }
+
+    @Test
+    @DisplayName("trop de tentatives (429) : traduit en compte bloqué")
+    void bloquee() {
+        when(client.connecter("Paul", "tracteur-bleu-42", null))
+                .thenThrow(new ErreurApiException(429, "Trop de tentatives"));
+
+        assertThatThrownBy(() -> authentification.authenticate(saisie)).isInstanceOf(LockedException.class);
     }
 
     static Stream<RuntimeException> pannes() {
@@ -61,7 +71,7 @@ class AuthentificationParApiTest {
     @MethodSource("pannes")
     @DisplayName("API en panne : ce n'est pas la faute du mot de passe")
     void apiEnPanne(RuntimeException panne) {
-        when(client.connecter("Paul", "tracteur-bleu-42")).thenThrow(panne);
+        when(client.connecter("Paul", "tracteur-bleu-42", null)).thenThrow(panne);
 
         assertThatThrownBy(() -> authentification.authenticate(saisie))
                 .isInstanceOf(AuthenticationServiceException.class);

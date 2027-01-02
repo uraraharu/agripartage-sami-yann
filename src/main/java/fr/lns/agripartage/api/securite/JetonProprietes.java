@@ -16,6 +16,8 @@ import java.time.Duration;
 public record JetonProprietes(String cle, Duration duree) {
 
     static final int OCTETS_MIN_CLE = 32;
+    /** Durée maximale acceptée pour un jeton (S4). */
+    static final Duration DUREE_MAX = Duration.ofHours(8);
 
     public JetonProprietes {
         if (cle == null || cle.isBlank() || cle.getBytes(StandardCharsets.UTF_8).length < OCTETS_MIN_CLE) {
@@ -24,6 +26,9 @@ public record JetonProprietes(String cle, Duration duree) {
         }
         if (duree == null || !duree.isPositive()) {
             throw new IllegalArgumentException("La durée de validité des jetons doit être strictement positive");
+        }
+        if (duree.compareTo(DUREE_MAX) > 0) {
+            throw new IllegalArgumentException("La durée de validité des jetons ne peut pas dépasser 8 heures");
         }
     }
 

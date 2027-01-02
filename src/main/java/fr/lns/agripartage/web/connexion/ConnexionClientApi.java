@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 public class ConnexionClientApi {
 
     static final String CHEMIN = "/api/connexion";
+    static final String ENTETE_IP_CLIENT = "X-Forwarded-For";
 
     private final RestClient client;
 
@@ -19,8 +20,20 @@ public class ConnexionClientApi {
     }
 
     public JetonDTO connecter(String identifiant, String motDePasse) {
-        return client.post().uri(CHEMIN)
-                .contentType(MediaType.APPLICATION_JSON)
+        return connecter(identifiant, motDePasse, null);
+    }
+
+    /**
+     * Transmet l'adresse IP réelle du visiteur à l'API afin que la limite d'essais (S4) compte par couple
+     * (identifiant, IP) et non sur l'adresse locale du serveur web.
+     */
+    public JetonDTO connecter(String identifiant, String motDePasse, String adresseIp) {
+        RestClient.RequestBodySpec requete = client.post().uri(CHEMIN)
+                .contentType(MediaType.APPLICATION_JSON);
+        if (adresseIp != null && !adresseIp.isBlank()) {
+            requete = requete.header(ENTETE_IP_CLIENT, adresseIp);
+        }
+        return requete
                 .body(new DemandeConnexionDTO(identifiant, motDePasse))
                 .retrieve()
                 .body(JetonDTO.class);

@@ -11,6 +11,10 @@
 <body>
 <header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
 <main id="contenu" th:switch="${status}">
+    <th:block th:case="403">
+        <h1>Accès refusé</h1>
+        <p class="message message-erreur" role="alert">Vous n'avez pas les droits nécessaires pour accéder à cette page.</p>
+    </th:block>
     <th:block th:case="404">
         <h1>Page introuvable</h1>
         <p class="message message-erreur" role="alert">Cette adresse ne correspond à aucune page d'AgriPartage. Vérifiez le lien ou utilisez le menu.</p>

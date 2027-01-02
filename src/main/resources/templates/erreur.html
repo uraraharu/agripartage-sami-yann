@@ -5,6 +5,7 @@
 <header th:replace="~{fragments/mise-en-page :: entete(null)}"></header>
 <main id="contenu">
     <h1 th:switch="${statut}">
+        <span th:case="403">Accès refusé</span>
         <span th:case="404">Introuvable</span>
         <span th:case="409">Opération impossible</span>
         <span th:case="400">Donnée invalide</span>

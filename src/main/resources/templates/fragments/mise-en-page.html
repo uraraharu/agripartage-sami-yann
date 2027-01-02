@@ -14,6 +14,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${titre} + ' – AgriPartage'">AgriPartage</title>
     <link rel="stylesheet" th:href="@{/css/agripartage.css}">
+    <script th:src="@{/js/confirmation.js}" defer></script>
 </head>
 
 <body>
@@ -55,6 +56,7 @@
     </nav>
     <form sec:authorize="isAuthenticated()" class="session" method="post" th:action="@{/deconnexion}">
         <span>Connecté : <strong sec:authentication="name">identifiant</strong></span>
+        <a th:href="@{/mon-compte/mot-de-passe}">Mot de passe</a>
         <button type="submit">Se déconnecter</button>
     </form>
 </header>

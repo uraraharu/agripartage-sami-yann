@@ -90,6 +90,9 @@ class JetonServiceTest {
         assertThatThrownBy(() -> new JetonProprietes("x".repeat(31), heure))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("JWT_SECRET");
         assertThatThrownBy(() -> new JetonProprietes(CLE, Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new JetonProprietes(CLE, Duration.ofHours(9)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("8 heures");
+        assertThat(new JetonProprietes(CLE, Duration.ofHours(8)).duree()).isEqualTo(Duration.ofHours(8));
         assertThat(PROPRIETES.toString()).doesNotContain(CLE);
     }
 }

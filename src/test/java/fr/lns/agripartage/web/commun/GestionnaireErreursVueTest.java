@@ -33,6 +33,11 @@ class GestionnaireErreursVueTest {
     @Controller
     static class ControleurEnErreur {
 
+        @GetMapping("/test/interdit")
+        String interdit() {
+            throw new ErreurApiException(403, "Vous n'avez pas le droit d'effectuer cette opération");
+        }
+
         @GetMapping("/test/introuvable")
         String introuvable() {
             throw new ErreurApiException(404, "Aucun matériel avec le numéro TRA-99");
@@ -67,6 +72,16 @@ class GestionnaireErreursVueTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Test
+    @DisplayName("403 de l'API : page d'erreur en 403 avec le titre Accès refusé")
+    void erreurApi_403_accesRefuse() throws Exception {
+        mvc.perform(get("/test/interdit"))
+                .andExpect(status().isForbidden())
+                .andExpect(view().name("erreur"))
+                .andExpect(model().attribute("statut", 403))
+                .andExpect(content().string(containsString("Accès refusé")));
+    }
 
     @Test
     @DisplayName("404 de l'API : page d'erreur en 404 avec le message de l'API")

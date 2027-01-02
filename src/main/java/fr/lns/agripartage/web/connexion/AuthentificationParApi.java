@@ -4,13 +4,16 @@ import fr.lns.agripartage.api.connexion.JetonDTO;
 import fr.lns.agripartage.web.commun.ErreurApiException;
 import fr.lns.agripartage.web.commun.NonAuthentifieException;
 import fr.lns.agripartage.web.commun.UtilisateurConnecte;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
@@ -29,7 +32,10 @@ class AuthentificationParApi implements AuthenticationProvider {
 
     @Override
     public Authentication authenticate(Authentication saisie) {
-        JetonDTO jeton = demanderJeton(saisie.getName(), String.valueOf(saisie.getCredentials()));
+        String adresseIp = saisie.getDetails() instanceof WebAuthenticationDetails details
+                ? details.getRemoteAddress()
+                : null;
+        JetonDTO jeton = demanderJeton(saisie.getName(), String.valueOf(saisie.getCredentials()), adresseIp);
         UtilisateurConnecte utilisateur = new UtilisateurConnecte(
                 jeton.identifiant(), jeton.idPersonne(), jeton.matriculeSalarie(), jeton.role(), jeton.jeton());
         List<GrantedAuthority> autorites = jeton.role() == null
@@ -38,16 +44,21 @@ class AuthentificationParApi implements AuthenticationProvider {
         return UsernamePasswordAuthenticationToken.authenticated(utilisateur, null, autorites);
     }
 
-    private JetonDTO demanderJeton(String identifiant, String motDePasse) {
+    private JetonDTO demanderJeton(String identifiant, String motDePasse, String adresseIp) {
         try {
-            JetonDTO jeton = client.connecter(identifiant, motDePasse);
+            JetonDTO jeton = client.connecter(identifiant, motDePasse, adresseIp);
             if (jeton == null || jeton.jeton() == null) {
                 throw new AuthenticationServiceException("Réponse de connexion vide");
             }
             return jeton;
         } catch (NonAuthentifieException e) {
             throw new BadCredentialsException(e.getMessage(), e);
-        } catch (ErreurApiException | RestClientException e) {
+        } catch (ErreurApiException e) {
+            if (e.getStatut() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                throw new LockedException(e.getMessage(), e);
+            }
+            throw new AuthenticationServiceException("Connexion à l'API impossible", e);
+        } catch (RestClientException e) {
             throw new AuthenticationServiceException("Connexion à l'API impossible", e);
         }
     }
