@@ -5,7 +5,7 @@ RUN mvn -B -ntp dependency:go-offline
 COPY src ./src
 RUN mvn -B -ntp package -DskipTests
 
-FROM eclipse-temurin:21.0.13.1_2-jre
+FROM eclipse-temurin:24.0.2_12-jre
 WORKDIR /app
 RUN useradd -r -u 1001 spring
 COPY --from=build /app/target/*.jar app.jar
