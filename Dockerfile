@@ -1,11 +1,11 @@
-FROM maven:3.9.16-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY pom.xml .
 RUN mvn -B -ntp dependency:go-offline
 COPY src ./src
 RUN mvn -B -ntp package -DskipTests
 
-FROM eclipse-temurin:21.0.13.1_2-jre
+FROM eclipse-temurin:24.0.2_12-jre
 WORKDIR /app
 RUN useradd -r -u 1001 spring
 COPY --from=build /app/target/*.jar app.jar
