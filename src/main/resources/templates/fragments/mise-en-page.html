@@ -19,7 +19,8 @@
 
 <body>
 
-<header th:fragment="entete(rubrique)" class="entete">
+<th:block th:fragment="entete(rubrique)">
+<header class="entete">
     <a class="lien-evitement" href="#contenu">Aller au contenu</a>
     <a class="marque" th:href="@{/}">AgriPartage</a>
     <nav aria-label="Navigation principale">
@@ -52,6 +53,10 @@
                 <a th:href="@{/factures}" th:classappend="${rubrique == 'factures'} ? 'actif'"
                    th:attr="aria-current=${rubrique == 'factures'} ? 'page'">Facturation</a>
             </li>
+            <li sec:authorize="hasRole('ADMINISTRATEUR')">
+                <a th:href="@{/comptes}" th:classappend="${rubrique == 'comptes'} ? 'actif'"
+                   th:attr="aria-current=${rubrique == 'comptes'} ? 'page'">Comptes</a>
+            </li>
         </ul>
     </nav>
     <form sec:authorize="isAuthenticated()" class="session" method="post" th:action="@{/deconnexion}">
@@ -60,6 +65,11 @@
         <button type="submit">Se déconnecter</button>
     </form>
 </header>
+<div sec:authorize="isAuthenticated() and principal.motDePasseProvisoire()" class="message message-alerte bandeau">
+    Votre mot de passe est provisoire : choisissez le vôtre pour protéger votre compte.
+    <a th:href="@{/mon-compte/mot-de-passe}">Changer mon mot de passe</a>
+</div>
+</th:block>
 
 <footer th:fragment="pied" class="pied">
     <p>AgriPartage – gestion du matériel partagé de la CUMA</p>

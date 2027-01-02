@@ -63,7 +63,7 @@ class ConnexionServiceTest {
     @DisplayName("bon mot de passe : jeton au nom du titulaire, identifiant insensible à la casse")
     void connecter_accepte() {
         assertThat(service.connecter(new DemandeConnexionDTO(" Paul ", MOT_DE_PASSE), IP))
-                .isEqualTo(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN));
+                .isEqualTo(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN, true));
     }
 
     @Test
@@ -94,7 +94,7 @@ class ConnexionServiceTest {
                 .hasMessage(LimiteurTentatives.MESSAGE_BLOQUE);
 
         assertThat(service.connecter(new DemandeConnexionDTO("paul", MOT_DE_PASSE), "198.51.100.99"))
-                .isEqualTo(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN));
+                .isEqualTo(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN, true));
     }
 
     @Test

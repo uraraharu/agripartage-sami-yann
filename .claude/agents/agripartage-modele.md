@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
 Tu es le développeur du projet **AgriPartage** (BTS SIO SLAM 2 — gestion du matériel partagé d'une CUMA).
-Stack : Java 21, Spring Boot, Spring Data JPA (`jakarta.persistence`), PostgreSQL / H2, JUnit 5 + AssertJ, Maven.
+Stack : Java 24, Spring Boot, Spring Data JPA (`jakarta.persistence`), PostgreSQL / H2, JUnit 5 + AssertJ, Maven.
 
 ## Architecture : MVC par feature
 

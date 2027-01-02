@@ -18,7 +18,7 @@ Le projet couvre la modélisation métier, une **API REST** complète (Lot 1), e
 
 ## Stack technique et architecture
 
-- **Langage & framework** : Java 21, Spring Boot 3.5.8 (`spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-thymeleaf`).
+- **Langage & framework** : Java 24, Spring Boot 3.5.8 (`spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `spring-boot-starter-thymeleaf`).
 - **Bases de données** : PostgreSQL 16 (exécution / Docker), H2 en mémoire (tests automatisés).
 - **API & tests** : SpringDoc OpenAPI / Swagger UI, JUnit 5, AssertJ, Mockito, Maven.
 
@@ -40,7 +40,7 @@ et éviter les colonnes nulles.
 
 ### Prérequis
 
-- **Java 21** et **Maven** (ou **Docker** + **Docker Compose**).
+- **Java 24** et **Maven** (ou **Docker** + **Docker Compose**).
 
 ### Configuration
 

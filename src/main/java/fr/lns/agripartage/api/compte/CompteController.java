@@ -49,4 +49,12 @@ public class CompteController {
         service.changerMotDePasse(authentification.getName(), donnees.motDePasseActuel(), donnees.nouveauMotDePasse());
         return ResponseEntity.noContent().build();
     }
+
+    /** Mot de passe oublié : réservé à l'administrateur, comme tout {@code /api/comptes} hors « moi ». */
+    @PutMapping("/{id}/mot-de-passe")
+    public ResponseEntity<Void> reinitialiserMotDePasse(@PathVariable Integer id, Authentication authentification,
+                                                        @RequestBody ReinitialisationMotDePasseDTO donnees) {
+        service.reinitialiserMotDePasse(id, donnees.nouveauMotDePasse(), authentification.getName());
+        return ResponseEntity.noContent().build();
+    }
 }

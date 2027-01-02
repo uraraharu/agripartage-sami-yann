@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Comptes')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('comptes')}"></header>
+<main id="contenu">
+    <h1>Comptes de connexion</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div class="barre-actions">
+        <p>Adhérents et salariés qui peuvent se connecter à AgriPartage.</p>
+        <a th:href="@{/comptes/nouveau}" class="bouton">Nouveau compte</a>
+    </div>
+
+    <p th:if="${#lists.isEmpty(comptes)}">Aucun compte enregistré.</p>
+
+    <table th:unless="${#lists.isEmpty(comptes)}">
+        <thead>
+        <tr>
+            <th scope="col">Identifiant</th>
+            <th scope="col">Titulaire</th>
+            <th scope="col">Rôle</th>
+            <th scope="col">Mot de passe</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="c : ${comptes}">
+            <td th:text="${c.identifiant()}">jean.peyrat</td>
+            <td th:text="${c.titulaire()}">Jean Peyrat (adhérent)</td>
+            <td th:text="${c.role()}">adhérent</td>
+            <td>
+                <span th:if="${c.motDePasseProvisoire()}" class="badge badge-demandee">provisoire</span>
+                <a th:if="${c.reinitialisable()}" th:href="@{/comptes/{id}/mot-de-passe(id=${c.id()})}"
+                   th:attr="aria-label='Réinitialiser le mot de passe de ' + ${c.identifiant()}">Réinitialiser</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

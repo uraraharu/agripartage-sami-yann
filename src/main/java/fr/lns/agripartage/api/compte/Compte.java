@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,10 @@ public class Compte {
     @Column(name = "empreinte_mot_de_passe", length = LONGUEUR_EMPREINTE, nullable = false)
     private String empreinteMotDePasse;
 
+    /** Vrai si le mot de passe a été choisi par l'administrateur : le titulaire doit le changer. */
+    @Column(name = "mot_de_passe_provisoire", nullable = false)
+    private boolean motDePasseProvisoire;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "role", length = 30, nullable = false)
     private Role role;
@@ -68,7 +73,9 @@ public class Compte {
         if (personne == null) {
             throw new IllegalArgumentException("La personne titulaire du compte est obligatoire");
         }
+        verifierRole(role, Role.pourPersonne(), "un adhérent");
         this.personne = personne;
+        this.motDePasseProvisoire = true;
     }
 
     public Compte(String identifiant, String empreinteMotDePasse, Salarie salarie) {
@@ -80,7 +87,9 @@ public class Compte {
         if (salarie == null) {
             throw new IllegalArgumentException("Le salarié titulaire du compte est obligatoire");
         }
+        verifierRole(role, Role.pourSalarie(), "un salarié");
         this.salarie = salarie;
+        this.motDePasseProvisoire = true;
     }
 
     private Compte(String identifiant, String empreinteMotDePasse, Role role) {
@@ -102,9 +111,16 @@ public class Compte {
         return identifiant == null ? "" : identifiant.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** Remplace l'empreinte du mot de passe après contrôle du format BCrypt (S4). */
+    /** Mot de passe choisi par le titulaire : remplace l'empreinte après contrôle du format BCrypt (S4). */
     public void changerMotDePasse(String nouvelleEmpreinte) {
         this.empreinteMotDePasse = validerEmpreinte(nouvelleEmpreinte);
+        this.motDePasseProvisoire = false;
+    }
+
+    /** Mot de passe choisi par l'administrateur (oubli) : provisoire jusqu'à ce que le titulaire le change. */
+    public void reinitialiserMotDePasse(String nouvelleEmpreinte) {
+        this.empreinteMotDePasse = validerEmpreinte(nouvelleEmpreinte);
+        this.motDePasseProvisoire = true;
     }
 
     // ---------- Accesseurs ----------
@@ -119,6 +135,10 @@ public class Compte {
 
     public String getEmpreinteMotDePasse() {
         return empreinteMotDePasse;
+    }
+
+    public boolean isMotDePasseProvisoire() {
+        return motDePasseProvisoire;
     }
 
     public Role getRole() {
@@ -136,6 +156,13 @@ public class Compte {
     }
 
     // ---------- Contrôles ----------
+
+    private static void verifierRole(Role role, List<Role> possibles, String titulaire) {
+        if (!possibles.contains(role)) {
+            throw new IllegalArgumentException(
+                    "Le rôle « " + role.getLibelle() + " » n'est pas possible pour " + titulaire);
+        }
+    }
 
     private static String validerIdentifiant(String identifiant) {
         String valeur = normaliser(identifiant);

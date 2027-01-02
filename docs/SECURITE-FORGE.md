@@ -114,13 +114,13 @@ jobs:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
-      # Java 21 imposé par le pom.xml ; le cache Maven évite de retélécharger
+      # Java 24 imposé par le pom.xml ; le cache Maven évite de retélécharger
       # toutes les dépendances à chaque exécution (erreurs 429 de Maven Central).
-      - name: Installer Java 21
+      - name: Installer Java 24
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "24"
           cache: maven
 
       - name: Compiler et tester
@@ -149,7 +149,7 @@ jobs:
 | `permissions: contents: read` | Le jeton fourni au workflow peut seulement **lire** le dépôt : un workflow compromis ou une action tierce malveillante ne peut ni pousser du code, ni modifier les issues ou les releases (principe du moindre privilège). |
 | `runs-on: ubuntu-latest` | Machine neuve et identique à chaque exécution : pas de « ça marche sur mon poste ». |
 | `actions/checkout@v4` | Récupère le code de la branche à vérifier. |
-| `actions/setup-java@v4` (Temurin 21) | Installe le JDK 21 exigé par le `pom.xml` (`<java.version>21</java.version>`). |
+| `actions/setup-java@v4` (Temurin 24) | Installe le JDK 24 exigé par le `pom.xml` (`<java.version>24</java.version>`). |
 | `cache: maven` | Garde les dépendances Maven entre deux exécutions : build plus rapide (environ 30 s) et moins de requêtes vers Maven Central, qui répondait par des erreurs 429 (trop de requêtes) avant l'ajout du cache. |
 | `mvn -B -ntp verify` | Compile, lance tous les tests et construit le jar. `-B` : mode non interactif ; `-ntp` : n'affiche pas la progression des téléchargements (journal lisible). |
 
@@ -166,7 +166,7 @@ CodeQL tourne aussi chaque lundi, car de nouvelles failles sont reconnues même 
 
 ### Ce que vérifie `mvn verify` dans ce projet
 
-1. **Compilation** du code et des tests (Java 21).
+1. **Compilation** du code et des tests (Java 24).
 2. **Tous les tests JUnit 5** (plus de 500 au 16/12/2026), dont :
    - les tests unitaires des entités (règles de gestion RGxx, invariants) ;
    - les tests des services avec Mockito ;

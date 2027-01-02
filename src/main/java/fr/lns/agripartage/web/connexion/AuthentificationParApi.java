@@ -37,7 +37,8 @@ class AuthentificationParApi implements AuthenticationProvider {
                 : null;
         JetonDTO jeton = demanderJeton(saisie.getName(), String.valueOf(saisie.getCredentials()), adresseIp);
         UtilisateurConnecte utilisateur = new UtilisateurConnecte(
-                jeton.identifiant(), jeton.idPersonne(), jeton.matriculeSalarie(), jeton.role(), jeton.jeton());
+                jeton.identifiant(), jeton.idPersonne(), jeton.matriculeSalarie(), jeton.role(), jeton.jeton(),
+                jeton.motDePasseProvisoire());
         List<GrantedAuthority> autorites = jeton.role() == null
                 ? List.of()
                 : List.of(new SimpleGrantedAuthority(jeton.role().autorite()));

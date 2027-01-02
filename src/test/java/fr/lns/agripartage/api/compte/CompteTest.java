@@ -7,6 +7,7 @@ import fr.lns.agripartage.api.salarie.Poste;
 import fr.lns.agripartage.api.salarie.Salarie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -99,5 +100,60 @@ class CompteTest {
         assertThat(compte).isEqualTo(Compte.administration("PAUL", EMPREINTE)).isNotEqualTo("paul");
         assertThat(compte).hasSameHashCodeAs(Compte.administration("autre", EMPREINTE));
         assertThat(compte.toString()).contains("paul").doesNotContain(EMPREINTE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"MECANICIEN", "ADMINISTRATEUR"})
+    @DisplayName("compte d'une personne : rôle de salarié ou d'administration refusé")
+    void personne_roleIncompatible_refuse(Role role) {
+        assertThatThrownBy(() -> new Compte("claire", EMPREINTE, personne, role))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Le rôle « " + role.getLibelle() + " » n'est pas possible pour un adhérent");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = "MECANICIEN", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("compte d'un salarié : tout autre rôle que mécanicien est refusé")
+    void salarie_roleIncompatible_refuse(Role role) {
+        assertThatThrownBy(() -> new Compte("paul", EMPREINTE, salarie, role))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Le rôle « " + role.getLibelle() + " » n'est pas possible pour un salarié");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"ADHERENT", "RESPONSABLE_MATERIEL", "TRESORIERE"})
+    @DisplayName("compte d'une personne : rôles d'adhérent acceptés")
+    void personne_roleCompatible_accepte(Role role) {
+        assertThat(new Compte("claire", EMPREINTE, personne, role).getRole()).isEqualTo(role);
+    }
+
+    @Test
+    @DisplayName("mot de passe provisoire : à la création et après réinitialisation, jusqu'au changement par le titulaire")
+    void motDePasseProvisoire() {
+        Compte compte = new Compte("paul", EMPREINTE, salarie);
+        assertThat(compte.isMotDePasseProvisoire()).isTrue();
+
+        compte.changerMotDePasse(EMPREINTE);
+        assertThat(compte.isMotDePasseProvisoire()).isFalse();
+
+        String nouvelle = "$2a$10$" + "b".repeat(53);
+        compte.reinitialiserMotDePasse(nouvelle);
+        assertThat(compte.isMotDePasseProvisoire()).isTrue();
+        assertThat(compte.getEmpreinteMotDePasse()).isEqualTo(nouvelle);
+
+        assertThat(Compte.administration("admin", EMPREINTE).isMotDePasseProvisoire()).isFalse();
+    }
+
+    @Test
+    @DisplayName("réinitialisation avec un mot de passe non haché : refusée, compte inchangé")
+    void reinitialiser_enClair_refuse() {
+        Compte compte = new Compte("paul", EMPREINTE, salarie);
+        compte.changerMotDePasse(EMPREINTE);
+
+        assertThatThrownBy(() -> compte.reinitialiserMotDePasse("en-clair"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(compte.getEmpreinteMotDePasse()).isEqualTo(EMPREINTE);
+        assertThat(compte.isMotDePasseProvisoire()).isFalse();
     }
 }
