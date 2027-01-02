@@ -1,0 +1,14 @@
+# Développement seulement : ouvre la base et l'application (API, Swagger) sur ce poste, sans Caddy.
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+
+services:
+  app:
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks:
+      - frontal
+      - interne

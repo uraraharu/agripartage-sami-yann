@@ -20,6 +20,8 @@ public class SecuriteWebConfiguration {
 
     private static final Logger LOG = LoggerFactory.getLogger(SecuriteWebConfiguration.class);
     static final String CHEMIN_DECONNEXION = "/deconnexion";
+    /** Appelé par Docker, sans compte (P2). Ne renvoie que l'état, et Caddy le ferme à l'extérieur. */
+    static final String CHEMIN_SANTE = "/actuator/health";
 
     private static final String ADHERENT = "ADHERENT";
     private static final String RESPONSABLE = "RESPONSABLE_MATERIEL";
@@ -34,6 +36,7 @@ public class SecuriteWebConfiguration {
                 .authenticationProvider(new AuthentificationParApi(client))
                 .authorizeHttpRequests(acces -> acces
                         .requestMatchers(ConnexionVueController.CHEMIN, "/css/**", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, CHEMIN_SANTE).permitAll()
                         .requestMatchers(HttpMethod.GET, "/").authenticated()
 
                         .requestMatchers("/exploitations/nouvelle", "/exploitations/*/modifier",

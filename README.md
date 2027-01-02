@@ -44,34 +44,49 @@ et éviter les colonnes nulles.
 
 ### Configuration
 
-Copier le fichier d'exemple des variables d'environnement et adapter les identifiants PostgreSQL :
+Copier le fichier d'exemple, puis remplir les valeurs vides :
 
 ```bash
 cp .env.example .env
 ```
 
-Variables utilisées par [application.properties](src/main/resources/application.properties) et [docker-compose.yml](docker-compose.yml) :
-- `DB_USER` (par défaut `agripartage`)
-- `DB_PASSWORD` (obligatoire)
-- `DB_URL` (par défaut `jdbc:postgresql://localhost:5432/agripartage` en local, configuré sur `db:5432` dans Docker Compose)
-- `JWT_SECRET` (obligatoire, 32 caractères au moins : `openssl rand -base64 48`) : signature des jetons de connexion
-- `ADMIN_IDENTIFIANT` (par défaut `admin`) et `ADMIN_MOT_DE_PASSE` (12 caractères au moins) : compte créé au premier démarrage, si aucun compte n'existe
+| Variable | Rôle |
+|---|---|
+| `DOMAINE` | nom de domaine du serveur, ou `localhost` sur son poste |
+| `DB_PASSWORD` | mot de passe de la base (`openssl rand -hex 24`) |
+| `JWT_SECRET` | signature des jetons de connexion, 32 caractères au moins (`openssl rand -base64 48`) |
+| `ADMIN_MOT_DE_PASSE` | mot de passe du compte créé au premier démarrage, 12 caractères au moins |
+| `DB_USER`, `ADMIN_IDENTIFIANT`, `SAUVEGARDE_JOURS` | facultatives (`agripartage`, `admin`, `14`) |
+
+S'il manque une des quatre premières, Docker Compose refuse de démarrer.
 
 ### Démarrage avec Docker Compose
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
-L'application est ensuite accessible sur `http://localhost:8080`, et l'interface interactive **Swagger UI** sur `http://localhost:8080/swagger-ui.html`. Les deux demandent une connexion ; pour essayer l'API dans Swagger UI, obtenir un jeton avec `POST /api/connexion` puis le coller dans « Authorize ».
+L'application est accessible sur `https://localhost`. Le navigateur affiche un avertissement : en local, le certificat n'est pas public. C'est la configuration de production : l'API et Swagger n'y sont pas accessibles. Mise en ligne, sauvegardes et restauration : [guide de déploiement](docs/deploiement.md).
 
-### Démarrage en développement (base PostgreSQL en conteneur + JVM locale)
+### Démarrage en développement
+
+`docker-compose.dev.yml` ouvre la base (port 5432) et l'application (port 8080) sur le poste seulement.
+
+Base en conteneur et application lancée par Maven :
 
 ```bash
-docker compose up -d db
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
 set -a && . ./.env && set +a
 mvn spring-boot:run
 ```
+
+Ou tout en conteneurs, sans Caddy :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build app
+```
+
+L'application est alors sur `http://localhost:8080` et **Swagger UI** sur `http://localhost:8080/swagger-ui.html`. Les deux demandent une connexion ; pour essayer l'API dans Swagger UI, obtenir un jeton avec `POST /api/connexion` puis le coller dans « Authorize ».
 
 ---
 
@@ -89,6 +104,7 @@ Chaque push et pull request vers `main` exécute cette vérification automatique
 
 ## Documentation
 
+- [Guide de déploiement](docs/deploiement.md)
 - [Plan de répartition du travail](docs/repartition-travail.md)
 - [Dictionnaire des données et règles RG1 à RG52](docs/analyse/dictionnaire_des_donnees.md)
 - [Données calculées, synonymes et anomalies](docs/analyse/donnees_calculees_synonymes_anomalies.md)

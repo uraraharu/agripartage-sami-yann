@@ -10,6 +10,20 @@ updates:
       - dependency-name: "org.springframework.boot:*"
         update-types: [ "version-update:semver-major" ]
 
+  # Versions d'images fixées (P2) : une PR les fait évoluer. PostgreSQL majeur exclu : il faut migrer les données.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      - dependency-name: "postgres"
+        update-types: [ "version-update:semver-major" ]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

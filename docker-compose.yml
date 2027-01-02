@@ -1,21 +1,48 @@
+# Configuration de production (P2), utilisée aussi en local : seules les valeurs du .env changent.
+# Développement : ajouter docker-compose.dev.yml (voir README).
+
+x-commun: &commun
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
 services:
-  db:
-    image: postgres:16-alpine
+  caddy:
+    <<: *commun
+    image: caddy:2.11.9-alpine
+    depends_on:
+      app:
+        condition: service_healthy
     environment:
-      POSTGRES_DB: agripartage
-      POSTGRES_USER: ${DB_USER:-agripartage}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit etre defini dans .env}
-    volumes:
-      - db-data:/var/lib/postgresql/data
+      DOMAINE: ${DOMAINE:?DOMAINE doit etre defini dans .env}
     ports:
-      - "5432:5432"
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - frontal
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 128m
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
       timeout: 5s
-      retries: 10
+      retries: 3
 
   app:
+    <<: *commun
     build: .
     depends_on:
       db:
@@ -23,12 +50,86 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/agripartage
       DB_USER: ${DB_USER:-agripartage}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit etre defini dans .env}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET doit etre defini dans .env}
       ADMIN_IDENTIFIANT: ${ADMIN_IDENTIFIANT:-admin}
-      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
-    ports:
-      - "8080:8080"
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:?ADMIN_MOT_DE_PASSE doit etre defini dans .env}
+      FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-classpath:db/migration,classpath:db/demo}
+      # Derrière Caddy : adresses en https et adresse IP réelle du visiteur
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      TZ: Europe/Paris
+    networks:
+      - frontal
+      - interne
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 768m
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+      start_interval: 3s
+
+  db:
+    <<: *commun
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: agripartage
+      POSTGRES_USER: ${DB_USER:-agripartage}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit etre defini dans .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - interne
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  sauvegarde:
+    <<: *commun
+    image: postgres:16.16-alpine
+    command: ["sh", "/scripts/planifier-sauvegardes.sh"]
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: agripartage
+      PGUSER: ${DB_USER:-agripartage}
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit etre defini dans .env}
+      SAUVEGARDE_JOURS: ${SAUVEGARDE_JOURS:-14}
+      TZ: Europe/Paris
+    volumes:
+      - ./docker:/scripts:ro
+      - ./sauvegardes:/sauvegardes
+    networks:
+      - interne
+    mem_limit: 256m
+    # En mauvaise santé si la dernière sauvegarde a plus de 25 heures
+    healthcheck:
+      test: ["CMD-SHELL", "find /sauvegardes -name 'agripartage-*.dump' -mmin -1500 | grep -q ."]
+      interval: 5m
+      timeout: 5s
+      retries: 1
+      start_period: 1m
+      start_interval: 5s
+
+networks:
+  frontal:
+  # Sans accès à Internet, et jamais publié sur la machine
+  interne:
+    internal: true
 
 volumes:
   db-data:
+  caddy-data:
+  caddy-config:

@@ -20,6 +20,9 @@ nbproject/
 .env
 application-local.properties
 
+# Sauvegardes de la base (données personnelles)
+sauvegardes/
+
 # Système
 .DS_Store
 Thumbs.db
