@@ -10,8 +10,14 @@ import fr.lns.agripartage.api.compte.Role;
  * @param idPersonne       titulaire du compte, si c'est une personne
  * @param matriculeSalarie titulaire du compte, si c'est un salarié
  * @param role             rôle du compte
+ * @param motDePasseProvisoire vrai si le titulaire doit changer son mot de passe
  */
-public record JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie, Role role) {
+public record JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie, Role role,
+                       boolean motDePasseProvisoire) {
+
+    public JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie, Role role) {
+        this(jeton, identifiant, idPersonne, matriculeSalarie, role, false);
+    }
 
     public JetonDTO(String jeton, String identifiant, Integer idPersonne, String matriculeSalarie) {
         this(jeton, identifiant, idPersonne, matriculeSalarie, null);

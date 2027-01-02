@@ -304,3 +304,6 @@ tfoot tr.total th, tfoot tr.total td { font-size: 1.1rem; font-weight: 700; bord
 .tableau-section h2 {
     margin: 0;
 }
+
+/* Rappel de changement du mot de passe provisoire, sous l'en-tête */
+.bandeau { border-radius: 0; text-align: center; }

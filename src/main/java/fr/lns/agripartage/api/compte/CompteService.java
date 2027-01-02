@@ -1,8 +1,12 @@
 package fr.lns.agripartage.api.compte;
 
 import fr.lns.agripartage.api.commun.RessourceIntrouvableException;
+import fr.lns.agripartage.api.personne.Personne;
 import fr.lns.agripartage.api.personne.PersonneService;
+import fr.lns.agripartage.api.salarie.Salarie;
 import fr.lns.agripartage.api.salarie.SalarieService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +18,7 @@ import java.util.List;
 @Service
 public class CompteService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CompteService.class);
     static final int LONGUEUR_MIN_MOT_DE_PASSE = 12;
     /** BCrypt ignore tout ce qui dépasse 72 octets. */
     static final int OCTETS_MAX_MOT_DE_PASSE = 72;
@@ -42,7 +47,10 @@ public class CompteService {
                 .orElseThrow(() -> new RessourceIntrouvableException("Aucun compte avec l'identifiant " + id));
     }
 
-    /** Crée le compte d'une personne ou d'un salarié : exactement un titulaire, qui n'a pas déjà un compte. */
+    /**
+     * Crée le compte d'une personne ou d'un salarié : exactement un titulaire, qui n'a pas déjà un compte.
+     * L'identifiant est généré depuis le nom du titulaire ({@code prenom.nom}) ; celui du DTO est ignoré.
+     */
     @Transactional
     public Compte creer(CompteDTO donnees) {
         boolean pourSalarie = donnees.matriculeSalarie() != null && !donnees.matriculeSalarie().isBlank();
@@ -52,9 +60,9 @@ public class CompteService {
         String empreinte = hacher(donnees.motDePasse());
         Role role = donnees.role() != null ? donnees.role() : (pourSalarie ? Role.MECANICIEN : Role.ADHERENT);
         Compte compte = pourSalarie
-                ? new Compte(donnees.identifiant(), empreinte, salarieService.trouver(donnees.matriculeSalarie()), role)
-                : new Compte(donnees.identifiant(), empreinte, personneService.trouver(donnees.idPersonne()), role);
-        verifierUnicite(compte);
+                ? pourSalarie(salarieService.trouver(donnees.matriculeSalarie()), empreinte, role)
+                : pourPersonne(personneService.trouver(donnees.idPersonne()), empreinte, role);
+        verifierTitulaireSansCompte(compte);
         return repository.save(compte);
     }
 
@@ -93,10 +101,38 @@ public class CompteService {
         repository.save(compte);
     }
 
-    private void verifierUnicite(Compte compte) {
-        if (repository.existsByIdentifiant(compte.getIdentifiant())) {
-            throw new IllegalStateException("L'identifiant " + compte.getIdentifiant() + " est déjà utilisé");
+    /**
+     * Remplace le mot de passe oublié d'un autre compte par un mot de passe provisoire.
+     * Refusé pour son propre compte : le changement normal, lui, demande le mot de passe actuel.
+     *
+     * @param demandeur identifiant de l'administrateur connecté
+     */
+    @Transactional
+    public void reinitialiserMotDePasse(Integer id, String nouveauMotDePasse, String demandeur) {
+        Compte compte = trouver(id);
+        String empreinte = hacher(nouveauMotDePasse);
+        if (compte.getIdentifiant().equals(Compte.normaliser(demandeur))) {
+            throw new IllegalStateException(
+                    "Pour changer votre propre mot de passe, utilisez le lien « Mot de passe » en haut de page");
         }
+        compte.reinitialiserMotDePasse(empreinte);
+        repository.save(compte);
+        LOG.info("Mot de passe du compte « {} » réinitialisé par « {} »", compte.getIdentifiant(), demandeur);
+    }
+
+    private Compte pourSalarie(Salarie salarie, String empreinte, Role role) {
+        return new Compte(genererIdentifiant(salarie.getPrenom(), salarie.getNom()), empreinte, salarie, role);
+    }
+
+    private Compte pourPersonne(Personne personne, String empreinte, Role role) {
+        return new Compte(genererIdentifiant(personne.getPrenom(), personne.getNom()), empreinte, personne, role);
+    }
+
+    private String genererIdentifiant(String prenom, String nom) {
+        return IdentifiantCompte.generer(prenom, nom, repository::existsByIdentifiant);
+    }
+
+    private void verifierTitulaireSansCompte(Compte compte) {
         if (compte.getPersonne() != null && repository.existsByPersonneId(compte.getPersonne().getId())) {
             throw new IllegalStateException("Cette personne a déjà un compte");
         }

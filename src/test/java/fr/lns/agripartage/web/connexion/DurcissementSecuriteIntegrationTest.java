@@ -95,10 +95,10 @@ class DurcissementSecuriteIntegrationTest {
     @DisplayName("page 403 dédiée pour un rôle non autorisé, sans détail technique")
     void page403SansDetailTechnique() {
         salaries.save(new Salarie("S90", "Durand", "Luc", Poste.CHAUFFEUR_MECANICIEN));
-        comptes.creer(new CompteDTO(null, "luc.meca", "mot-de-passe-luc-90", null, "S90", Role.MECANICIEN));
+        comptes.creer(new CompteDTO(null, "luc.durand", "mot-de-passe-luc-90", null, "S90", Role.MECANICIEN));
 
         Navigateur nav = new Navigateur(PORT);
-        nav.connecter("luc.meca", "mot-de-passe-luc-90");
+        nav.connecter("luc.durand", "mot-de-passe-luc-90");
 
         HttpResponse<String> interdit = nav.ouvrir("/factures");
         assertThat(interdit.statusCode()).isEqualTo(403);
@@ -141,10 +141,10 @@ class DurcissementSecuriteIntegrationTest {
     @DisplayName("changement de mot de passe de bout en bout par un utilisateur non administrateur")
     void changementMotDePasseComplet() {
         salaries.save(new Salarie("S91", "Petit", "Nina", Poste.CHAUFFEUR_MECANICIEN));
-        comptes.creer(new CompteDTO(null, "nina.meca", "ancien-mot-de-passe-91", null, "S91", Role.MECANICIEN));
+        comptes.creer(new CompteDTO(null, "nina.petit", "ancien-mot-de-passe-91", null, "S91", Role.MECANICIEN));
 
         Navigateur nav = new Navigateur(PORT);
-        nav.connecter("nina.meca", "ancien-mot-de-passe-91");
+        nav.connecter("nina.petit", "ancien-mot-de-passe-91");
 
         HttpResponse<String> formulaire = nav.ouvrir("/mon-compte/mot-de-passe");
         assertThat(formulaire.statusCode()).isEqualTo(200);
@@ -157,9 +157,9 @@ class DurcissementSecuriteIntegrationTest {
                 .hasValueSatisfying(loc -> assertThat(loc).endsWith("/mon-compte/mot-de-passe"));
 
         Navigateur nouveauNav = new Navigateur(PORT);
-        assertThat(nouveauNav.connecter("nina.meca", "ancien-mot-de-passe-91").headers().firstValue("Location"))
+        assertThat(nouveauNav.connecter("nina.petit", "ancien-mot-de-passe-91").headers().firstValue("Location"))
                 .hasValueSatisfying(loc -> assertThat(loc).endsWith("/connexion?erreur"));
-        assertThat(nouveauNav.connecter("nina.meca", "nouveau-mot-de-passe-91").headers().firstValue("Location"))
+        assertThat(nouveauNav.connecter("nina.petit", "nouveau-mot-de-passe-91").headers().firstValue("Location"))
                 .hasValueSatisfying(loc -> assertThat(loc).endsWith("/"));
     }
 

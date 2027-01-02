@@ -135,12 +135,12 @@ class ConnexionIntegrationTest {
     void compteDeSalarie() {
         salaries.save(new Salarie("S42", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN));
         String admin = navigateur.obtenirJeton();
-        String compte = "{\"identifiant\":\"Paul.Martin\",\"motDePasse\":\"tracteur-bleu-42\",\"matriculeSalarie\":\"S42\"}";
+        String compte = "{\"motDePasse\":\"tracteur-bleu-42\",\"matriculeSalarie\":\"S42\"}";
 
         HttpResponse<String> creation = navigateur.posterJson("/api/comptes", compte, admin);
 
         assertThat(creation.statusCode()).isEqualTo(201);
-        assertThat(creation.body()).contains("paul.martin", "S42").doesNotContain("motDePasse", "tracteur", "$2a$");
+        assertThat(creation.body()).contains("paul.martin", "S42").doesNotContain("\"motDePasse\"", "tracteur", "$2a$");
         assertThat(navigateur.posterJson("/api/comptes", compte, admin).statusCode()).isEqualTo(409);
         String adresse = creation.headers().firstValue("Location").orElseThrow();
         assertThat(navigateur.appelerApi(adresse, admin).body()).contains("S42");

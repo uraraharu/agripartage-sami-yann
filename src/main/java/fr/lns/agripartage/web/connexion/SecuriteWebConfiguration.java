@@ -53,6 +53,8 @@ public class SecuriteWebConfiguration {
                         .requestMatchers(HttpMethod.GET, CHEMIN_SANTE).permitAll()
                         .requestMatchers(HttpMethod.GET, "/").authenticated()
 
+                        .requestMatchers("/comptes", "/comptes/**").hasRole(ADMINISTRATEUR)
+
                         .requestMatchers("/exploitations/nouvelle", "/exploitations/*/modifier",
                                 "/exploitations/*/supprimer", "/exploitations/*/membres/**")
                         .hasRole(ADMINISTRATEUR)

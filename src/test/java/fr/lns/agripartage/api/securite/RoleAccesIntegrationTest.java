@@ -80,10 +80,10 @@ class RoleAccesIntegrationTest {
 
         Navigateur navAdmin = new Navigateur(PORT);
         String jetonAdmin = navAdmin.obtenirJeton();
-        creerCompte(navAdmin, jetonAdmin, "adherent.jean", ids.get("adherent"), null, Role.ADHERENT);
-        creerCompte(navAdmin, jetonAdmin, "resp.luc", ids.get("responsable"), null, Role.RESPONSABLE_MATERIEL);
-        creerCompte(navAdmin, jetonAdmin, "tres.claire", ids.get("tresoriere"), null, Role.TRESORIERE);
-        creerCompte(navAdmin, jetonAdmin, "meca.marc", null, "S03", Role.MECANICIEN);
+        creerCompte(navAdmin, jetonAdmin, "jean.peyrat", ids.get("adherent"), null, Role.ADHERENT);
+        creerCompte(navAdmin, jetonAdmin, "luc.mazaud", ids.get("responsable"), null, Role.RESPONSABLE_MATERIEL);
+        creerCompte(navAdmin, jetonAdmin, "claire.marcoux", ids.get("tresoriere"), null, Role.TRESORIERE);
+        creerCompte(navAdmin, jetonAdmin, "marc.lacour", null, "S03", Role.MECANICIEN);
         initialise = true;
     }
 
@@ -92,10 +92,11 @@ class RoleAccesIntegrationTest {
         String titulaire = idPersonne != null
                 ? "\"idPersonne\":" + idPersonne
                 : "\"matriculeSalarie\":\"" + matricule + "\"";
-        String json = "{\"identifiant\":\"" + identifiant + "\",\"motDePasse\":\"" + MOT_DE_PASSE
+        String json = "{\"motDePasse\":\"" + MOT_DE_PASSE
                 + "\"," + titulaire + ",\"role\":\"" + role.name() + "\"}";
         HttpResponse<String> reponse = navigateur.posterJson("/api/comptes", json, jetonAdmin);
         assertThat(reponse.statusCode()).isEqualTo(201);
+        assertThat(reponse.body()).contains("\"identifiant\":\"" + identifiant + "\"");
     }
 
     private static String obtenirJeton(Navigateur navigateur, String identifiant) {
@@ -118,10 +119,10 @@ class RoleAccesIntegrationTest {
     void api_accesSelonRole() throws Exception {
         Navigateur nav = new Navigateur(PORT);
         String jetonAdmin = nav.obtenirJeton();
-        String jetonAdherent = obtenirJeton(nav, "adherent.jean");
-        String jetonResponsable = obtenirJeton(nav, "resp.luc");
-        String jetonTresoriere = obtenirJeton(nav, "tres.claire");
-        String jetonMecanicien = obtenirJeton(nav, "meca.marc");
+        String jetonAdherent = obtenirJeton(nav, "jean.peyrat");
+        String jetonResponsable = obtenirJeton(nav, "luc.mazaud");
+        String jetonTresoriere = obtenirJeton(nav, "claire.marcoux");
+        String jetonMecanicien = obtenirJeton(nav, "marc.lacour");
 
         // /api/comptes réservé à l'administrateur
         assertThat(nav.appelerApi("/api/comptes", jetonAdmin).statusCode()).isEqualTo(200);
@@ -167,7 +168,7 @@ class RoleAccesIntegrationTest {
     void web_accesSelonRole() {
         // Adhérent : accès accueil + réservations + factures en lecture ; interdit atelier, salariés, génération facture
         Navigateur navAdherent = new Navigateur(PORT);
-        navAdherent.connecter("adherent.jean", MOT_DE_PASSE);
+        navAdherent.connecter("jean.peyrat", MOT_DE_PASSE);
         assertThat(navAdherent.ouvrir("/").statusCode()).isEqualTo(200);
         assertThat(navAdherent.ouvrir("/reservations").statusCode()).isEqualTo(200);
         assertThat(navAdherent.ouvrir("/factures").statusCode()).isEqualTo(200);
@@ -181,7 +182,7 @@ class RoleAccesIntegrationTest {
 
         // Mécanicien : accès accueil (sans 403) + atelier + pièces ; interdit factures et réservations
         Navigateur navMeca = new Navigateur(PORT);
-        navMeca.connecter("meca.marc", MOT_DE_PASSE);
+        navMeca.connecter("marc.lacour", MOT_DE_PASSE);
         HttpResponse<String> accueilMeca = navMeca.ouvrir("/");
         assertThat(accueilMeca.statusCode()).isEqualTo(200);
         assertThat(accueilMeca.body()).doesNotContain("Factures en retard").doesNotContain("href=\"/factures\"");
@@ -192,7 +193,7 @@ class RoleAccesIntegrationTest {
 
         // Trésorière : accès factures (dont génération) + catégories ; interdit réservations et atelier
         Navigateur navTres = new Navigateur(PORT);
-        navTres.connecter("tres.claire", MOT_DE_PASSE);
+        navTres.connecter("claire.marcoux", MOT_DE_PASSE);
         assertThat(navTres.ouvrir("/factures/generation").statusCode()).isEqualTo(200);
         assertThat(navTres.ouvrir("/categories").statusCode()).isEqualTo(200);
         assertThat(navTres.ouvrir("/reservations").statusCode()).isEqualTo(403);
@@ -200,7 +201,7 @@ class RoleAccesIntegrationTest {
 
         // Responsable de matériel : accès matériel (dont nouveau) + réservations ; interdit génération facture
         Navigateur navResp = new Navigateur(PORT);
-        navResp.connecter("resp.luc", MOT_DE_PASSE);
+        navResp.connecter("luc.mazaud", MOT_DE_PASSE);
         assertThat(navResp.ouvrir("/materiels/nouveau").statusCode()).isEqualTo(200);
         assertThat(navResp.ouvrir("/reservations").statusCode()).isEqualTo(200);
         assertThat(navResp.ouvrir("/factures/generation").statusCode()).isEqualTo(403);

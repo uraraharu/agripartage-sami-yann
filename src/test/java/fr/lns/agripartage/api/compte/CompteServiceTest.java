@@ -58,7 +58,7 @@ class CompteServiceTest {
     }
 
     private static CompteDTO pour(String motDePasse, Integer idPersonne, String matricule) {
-        return new CompteDTO(null, "paul", motDePasse, idPersonne, matricule);
+        return new CompteDTO(null, null, motDePasse, idPersonne, matricule);
     }
 
     private void verifierRefus(CompteDTO donnees, Class<? extends Exception> type, String message) {
@@ -80,7 +80,7 @@ class CompteServiceTest {
     @DisplayName("creer : la personne devient titulaire (rôle explicite ou ADHERENT par défaut)")
     void creer_personne() {
         assertThat(service.creer(pour(MOT_DE_PASSE, 2, " ")).getPersonne().getNom()).isEqualTo("Durand");
-        Compte tresoriere = service.creer(new CompteDTO(null, "claire", MOT_DE_PASSE, 2, null, Role.TRESORIERE));
+        Compte tresoriere = service.creer(new CompteDTO(null, null, MOT_DE_PASSE, 2, null, Role.TRESORIERE));
         assertThat(tresoriere.getRole()).isEqualTo(Role.TRESORIERE);
     }
 
@@ -104,14 +104,28 @@ class CompteServiceTest {
     }
 
     @Test
-    @DisplayName("creer : identifiant déjà pris ou titulaire ayant déjà un compte")
+    @DisplayName("creer : titulaire ayant déjà un compte")
     void creer_doublon_refuse() {
         when(repository.existsBySalarieMatricule("S01")).thenReturn(true);
         verifierRefus(pour(MOT_DE_PASSE, null, "S01"), IllegalStateException.class, "salarié a déjà un compte");
         when(repository.existsByPersonneId(any())).thenReturn(true);
         verifierRefus(pour(MOT_DE_PASSE, 2, null), IllegalStateException.class, "personne a déjà un compte");
-        when(repository.existsByIdentifiant("paul")).thenReturn(true);
-        verifierRefus(pour(MOT_DE_PASSE, 2, null), IllegalStateException.class, "déjà utilisé");
+    }
+
+    @Test
+    @DisplayName("creer : identifiant généré depuis le nom du titulaire, celui reçu est ignoré")
+    void creer_identifiantGenere() {
+        assertThat(service.creer(pour(MOT_DE_PASSE, 2, null)).getIdentifiant()).isEqualTo("anne.durand");
+        assertThat(service.creer(new CompteDTO(null, "pirate", MOT_DE_PASSE, null, "S01")).getIdentifiant())
+                .isEqualTo("paul.martin");
+    }
+
+    @Test
+    @DisplayName("creer : un homonyme reçoit un chiffre à la fin de son identifiant")
+    void creer_homonyme() {
+        when(repository.existsByIdentifiant("paul.martin")).thenReturn(true);
+
+        assertThat(service.creer(pour(MOT_DE_PASSE, null, "S01")).getIdentifiant()).isEqualTo("paul.martin2");
     }
 
     @Test
@@ -185,5 +199,37 @@ class CompteServiceTest {
         assertThat(new CompteInitialProprietes("admin", MOT_DE_PASSE).toString()).doesNotContain(MOT_DE_PASSE);
         assertThat(new ChangementMotDePasseDTO(MOT_DE_PASSE, "nouveau-tracteur-99").toString())
                 .doesNotContain(MOT_DE_PASSE, "nouveau-tracteur-99");
+        assertThat(new ReinitialisationMotDePasseDTO(MOT_DE_PASSE).toString()).doesNotContain(MOT_DE_PASSE);
+    }
+
+    @Test
+    @DisplayName("reinitialiserMotDePasse : nouveau mot de passe haché et provisoire, sans demander l'ancien")
+    void reinitialiserMotDePasse() {
+        Compte compte = new Compte("paul.martin", encodeur.encode(MOT_DE_PASSE),
+                new Salarie("S01", "Martin", "Paul", Poste.CHAUFFEUR_MECANICIEN));
+        compte.changerMotDePasse(encodeur.encode(MOT_DE_PASSE));
+        when(repository.findAvecTitulaireById(5)).thenReturn(Optional.of(compte));
+
+        service.reinitialiserMotDePasse(5, "provisoire-2027", "admin");
+
+        assertThat(encodeur.matches("provisoire-2027", compte.getEmpreinteMotDePasse())).isTrue();
+        assertThat(compte.isMotDePasseProvisoire()).isTrue();
+        verify(repository).save(compte);
+    }
+
+    @Test
+    @DisplayName("reinitialiserMotDePasse : trop court, compte inconnu ou son propre compte, refusé")
+    void reinitialiserMotDePasse_refuse() {
+        when(repository.findAvecTitulaireById(1))
+                .thenReturn(Optional.of(Compte.administration("admin", encodeur.encode(MOT_DE_PASSE))));
+        when(repository.findAvecTitulaireById(9)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.reinitialiserMotDePasse(1, "trop-court", "autre"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("au moins 12");
+        assertThatThrownBy(() -> service.reinitialiserMotDePasse(1, "provisoire-2027", "admin"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("votre propre mot de passe");
+        assertThatThrownBy(() -> service.reinitialiserMotDePasse(9, "provisoire-2027", "admin"))
+                .isInstanceOf(RessourceIntrouvableException.class);
+        verify(repository, never()).save(any());
     }
 }

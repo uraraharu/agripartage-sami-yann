@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Nouveau compte')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('comptes')}"></header>
+<main id="contenu">
+    <h1>Nouveau compte</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <div th:if="${#lists.isEmpty(personnes) and #lists.isEmpty(salaries)}">
+        <p>Tous les adhérents et salariés enregistrés ont déjà un compte. Ajoutez d'abord la personne dans son
+            <a th:href="@{/exploitations}">exploitation</a>, ou le <a th:href="@{/salaries}">salarié</a>.</p>
+        <p><a th:href="@{/comptes}" class="bouton bouton-secondaire">Retour aux comptes</a></p>
+    </div>
+
+    <form th:unless="${#lists.isEmpty(personnes) and #lists.isEmpty(salaries)}"
+          method="post" th:object="${compte}" th:action="@{/comptes}">
+
+        <div class="champ">
+            <label for="titulaire">Titulaire (sans compte pour l'instant)</label>
+            <select id="titulaire" th:field="*{titulaire}" required>
+                <option value="">-- Choisir --</option>
+                <optgroup label="Adhérents" th:unless="${#lists.isEmpty(personnes)}">
+                    <option th:each="p : ${personnes}" th:value="${p.valeur()}" th:text="${p.libelle()}">Luc Mazaud</option>
+                </optgroup>
+                <optgroup label="Salariés" th:unless="${#lists.isEmpty(salaries)}">
+                    <option th:each="s : ${salaries}" th:value="${s.valeur()}" th:text="${s.libelle()}">Thomas Brousse (S02)</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <div class="champ">
+            <label for="role">Rôle</label>
+            <select id="role" th:field="*{role}" required>
+                <option value="">-- Choisir --</option>
+                <optgroup label="Pour un adhérent" data-titulaire="personne">
+                    <option th:each="r : ${rolesPersonne}" th:value="${r}" th:text="${r.libelle}">adhérent</option>
+                </optgroup>
+                <optgroup label="Pour un salarié" data-titulaire="salarie">
+                    <option th:each="r : ${rolesSalarie}" th:value="${r}" th:text="${r.libelle}">mécanicien</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <p class="aide">L'identifiant de connexion est créé automatiquement (prenom.nom) et affiché après la création.</p>
+
+        <div class="champ">
+            <label for="motDePasse">Mot de passe provisoire (12 caractères minimum)</label>
+            <input id="motDePasse" name="motDePasse" type="password" autocomplete="new-password" minlength="12"
+                   aria-describedby="aide-mot-de-passe" required>
+            <p id="aide-mot-de-passe" class="aide">À transmettre au titulaire, qui pourra le changer avec le lien
+                « Mot de passe » une fois connecté.</p>
+        </div>
+
+        <div class="actions-ligne">
+            <button type="submit">Créer le compte</button>
+            <a th:href="@{/comptes}" class="bouton bouton-secondaire">Annuler</a>
+        </div>
+    </form>
+</main>
+<script th:src="@{/js/compte-role.js}" defer></script>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

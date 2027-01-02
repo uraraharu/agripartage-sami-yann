@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/mise-en-page :: tete('Réinitialiser un mot de passe')}"></head>
+<body>
+<header th:replace="~{fragments/mise-en-page :: entete('comptes')}"></header>
+<main id="contenu">
+    <h1>Réinitialiser le mot de passe</h1>
+    <div th:replace="~{fragments/messages :: messages}"></div>
+
+    <p>Compte <strong th:text="${compte.identifiant()}">jean.peyrat</strong>,
+        titulaire : <span th:text="${titulaire}">Jean Peyrat (adhérent)</span>.</p>
+
+    <form method="post" th:action="@{/comptes/{id}/mot-de-passe(id=${compte.id()})}">
+        <div class="champ">
+            <label for="motDePasse">Nouveau mot de passe provisoire (12 caractères minimum)</label>
+            <input id="motDePasse" name="motDePasse" type="password" autocomplete="new-password" minlength="12"
+                   aria-describedby="aide-mot-de-passe" required autofocus>
+            <p id="aide-mot-de-passe" class="aide">L'ancien mot de passe ne fonctionnera plus. Transmettez le nouveau au
+                titulaire : il sera invité à le changer.</p>
+        </div>
+        <div class="actions-ligne">
+            <button type="submit">Réinitialiser</button>
+            <a th:href="@{/comptes}" class="bouton bouton-secondaire">Annuler</a>
+        </div>
+    </form>
+</main>
+<footer th:replace="~{fragments/mise-en-page :: pied}"></footer>
+</body>
+</html>

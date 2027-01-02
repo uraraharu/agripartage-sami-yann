@@ -1,2 +1,2 @@
-/** Écran de gestion du compte connecté (changement de mot de passe, tâche S4). */
+/** Écrans des comptes : liste et création par l'administrateur, mot de passe du compte connecté (tâche S4). */
 package fr.lns.agripartage.web.compte;

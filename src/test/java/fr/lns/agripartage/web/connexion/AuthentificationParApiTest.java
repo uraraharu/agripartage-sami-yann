@@ -34,7 +34,7 @@ class AuthentificationParApiTest {
     @DisplayName("acceptée : la session garde l'identité et le jeton, pas le mot de passe")
     void acceptee() {
         when(client.connecter("Paul", "tracteur-bleu-42", null))
-                .thenReturn(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN));
+                .thenReturn(new JetonDTO("le-jeton", "paul", null, "S01", Role.MECANICIEN, true));
 
         Authentication connexion = authentification.authenticate(saisie);
 
@@ -43,7 +43,7 @@ class AuthentificationParApiTest {
         assertThat(connexion.getCredentials()).isNull();
         assertThat(connexion.getAuthorities()).extracting("authority").containsExactly("ROLE_MECANICIEN");
         assertThat(connexion.getPrincipal())
-                .isEqualTo(new UtilisateurConnecte("paul", null, "S01", Role.MECANICIEN, "le-jeton"));
+                .isEqualTo(new UtilisateurConnecte("paul", null, "S01", Role.MECANICIEN, "le-jeton", true));
     }
 
     @Test

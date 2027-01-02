@@ -54,6 +54,6 @@ public class ConnexionService {
         String jeton = jetonService.delivrer(
                 titulaire.identifiant(), titulaire.idPersonne(), titulaire.matriculeSalarie(), titulaire.role());
         return new JetonDTO(jeton, titulaire.identifiant(), titulaire.idPersonne(), titulaire.matriculeSalarie(),
-                titulaire.role());
+                titulaire.role(), titulaire.motDePasseProvisoire());
     }
 }

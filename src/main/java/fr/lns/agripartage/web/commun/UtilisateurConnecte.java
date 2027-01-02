@@ -13,16 +13,28 @@ import java.io.Serializable;
  * @param matriculeSalarie titulaire du compte, si c'est un salarié
  * @param role             rôle applicatif du compte
  * @param jeton            jeton délivré par l'API à la connexion
+ * @param motDePasseProvisoire vrai tant que le mot de passe choisi par l'administrateur n'a pas été changé
  */
 public record UtilisateurConnecte(String identifiant,
                                   Integer idPersonne,
                                   String matriculeSalarie,
                                   Role role,
-                                  String jeton)
+                                  String jeton,
+                                  boolean motDePasseProvisoire)
         implements AuthenticatedPrincipal, Serializable {
 
     public UtilisateurConnecte(String identifiant, Integer idPersonne, String matriculeSalarie, String jeton) {
         this(identifiant, idPersonne, matriculeSalarie, null, jeton);
+    }
+
+    public UtilisateurConnecte(String identifiant, Integer idPersonne, String matriculeSalarie, Role role,
+                               String jeton) {
+        this(identifiant, idPersonne, matriculeSalarie, role, jeton, false);
+    }
+
+    /** Même utilisateur, après avoir choisi son propre mot de passe. */
+    public UtilisateurConnecte avecMotDePasseChoisi() {
+        return new UtilisateurConnecte(identifiant, idPersonne, matriculeSalarie, role, jeton, false);
     }
 
     @Override
